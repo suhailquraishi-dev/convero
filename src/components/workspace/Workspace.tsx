@@ -34,6 +34,7 @@ import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
 import { SettingsFields } from "./SettingsFields";
 import { ToolAssist } from "./ToolAssist";
+import { CompareSlider, PasteInput, TextPreview } from "./Previews";
 import type { CombineJob, Item, ResultFile } from "./types";
 
 const MAX_FILES = 100;
@@ -497,6 +498,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <Button variant="primary" size="lg" className="mt-5 min-w-44" onClick={() => inputRef.current?.click()}>
               <Upload size={18} aria-hidden="true" /> Choose files
             </Button>
+            {tool?.category === "developer" && <PasteInput ext={tool.inputs[0]} onFile={(f) => addFiles([f])} />}
             <p className="mt-4 text-balance text-meta text-fg-3">
               <Lock size={14} className="mr-1 inline align-[-2px]" aria-hidden="true" />Files are processed on your device and never uploaded.
             </p>
@@ -861,20 +863,8 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
           {note}
         </p>
       )}
-      {single && inputPreview && isImage(results[0].format) && (
-        <div className="mb-2 grid grid-cols-2 gap-2 px-1 pt-1">
-          {[
-            { label: "Before", url: inputPreview },
-            { label: "After", url: results[0].url },
-          ].map((p) => (
-            <figure key={p.label} className="overflow-hidden rounded-md border border-line bg-surface">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={`${p.label} conversion preview`} className="h-32 w-full bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:12px_12px] object-contain sm:h-40" />
-              <figcaption className="border-t border-line px-3 py-1.5 text-meta font-semibold text-fg-2">{p.label}</figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
+      {single && inputPreview && isImage(results[0].format) && <CompareSlider before={inputPreview} after={results[0].url} />}
+      {single && ["json", "csv", "txt"].includes(results[0].format) && results[0].blob.size < 5_000_000 && <TextPreview blob={results[0].blob} format={results[0].format} />}
       <ul className="space-y-1">
         {visible.map((r) => (
           <li key={r.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2">
@@ -893,7 +883,7 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
                 )}
               </p>
             </div>
-            <Button variant={single && !r.downloaded ? "primary" : "secondary"} onClick={() => onDownload(r)} className="max-sm:w-10 max-sm:px-0">
+            <Button variant="secondary" onClick={() => onDownload(r)} className="max-sm:w-10 max-sm:px-0">
               <Download size={16} aria-hidden="true" />
               <span className="hidden sm:inline">{r.downloaded ? "Download again" : "Download"}</span>
               <span className="sr-only sm:hidden">Download {r.name}</span>
