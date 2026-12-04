@@ -33,6 +33,7 @@ import { useToast } from "../ui/toast";
 import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
 import { SettingsFields } from "./SettingsFields";
+import { ToolAssist } from "./ToolAssist";
 import type { CombineJob, Item, ResultFile } from "./types";
 
 const MAX_FILES = 100;
@@ -571,6 +572,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   Reset
                 </Button>
               </div>
+              {(() => {
+                const first = items.find((i) => i.status !== "unsupported" && acceptsFormat(tool, i.format));
+                return <ToolAssist tool={tool} file={first?.file} preview={first?.previewUrl} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />;
+              })()}
               <SettingsFields defs={tool.settings} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
             </div>
           )}
