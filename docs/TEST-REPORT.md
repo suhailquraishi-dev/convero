@@ -1,0 +1,48 @@
+# Test report
+
+Date: 4 December 2026. Browser: Chromium (Playwright), against `next dev`. Fixtures were generated for the run: a 1600 by 1000 PNG and JPG, an SVG without width or height, two text PDFs (3 and 2 pages), CSV with quotes and commas, JSON, a broken JSON, a 2 second stereo WAV, a ZIP with a folder, a TXT, and a PNG with a valid signature but corrupt data.
+
+## Checks
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | Pass |
+| `eslint` | Pass |
+| `next build` (all 48 tool pages and 8 category pages prerendered) | Pass |
+| Every sitemap URL returns 200; unknown path returns 404; `/compress` redirects | Pass |
+| No console errors or page errors on `/`, `/tools`, `/tools/pdf`, `/merge-pdf`, `/png-to-jpg`, `/convert`, `/help` | Pass |
+| No horizontal overflow at 320, 390, 768, 1024 and 1440 px | Pass |
+
+## Conversions (output downloaded and verified by file signature or by parsing)
+
+| Flow | Result |
+| --- | --- |
+| Universal converter, 11 mixed files at once | Detected each type; TXT marked Not supported with a ZIP hint |
+| PNG to JPG | Valid JPG, 2.06 MB to 310 KB, before and after preview shown |
+| JPG to PNG | Valid PNG, shown as "468% larger" (honest size reporting) |
+| SVG (viewBox only) to PNG | Valid PNG rendered at 1024 px |
+| PDF to JPG | 3 valid JPGs |
+| CSV to JSON | Quotes, commas and escaped quotes parsed; numbers and booleans typed |
+| JSON formatter | Valid formatted JSON |
+| Extract ZIP | Both files, including one in a folder |
+| Corrupt PNG | Failed with "could not be decoded"; other files unaffected |
+| Invalid JSON | Failed with line and column of the error |
+| Download all as ZIP | Valid ZIP |
+| Merge PDF (3 + 2 pages) | One PDF with 5 pages |
+| Split PDF | 3 single-page PDFs |
+| Rotate PDF | Valid PDF |
+| PDF to TXT | Text of every page with page markers |
+| Images to PDF (JPG + SVG) | PDF with 2 pages |
+| Compress image with 150 KB target on a noise image | Reported "target could not be reached, smallest is 518 KB" instead of pretending |
+| Trim audio 0.5 s to 1.5 s, mono | WAV of exactly 88,244 bytes (1 s, 44.1 kHz, mono, 16-bit) |
+| Resize image 50% | 1600 by 1000 became 800 by 500 |
+
+## Known limitations
+
+- Animated GIF input keeps only the first frame (the result says so).
+- PDF to TXT reads the text layer only; scanned PDFs need OCR, which is not built.
+- AVIF input, and audio inside MP4/MOV, depend on the browser's decoders. Unsupported cases show a specific error.
+- Image work runs on the main thread. Very large images can briefly freeze the tab; moving the image engine into a Web Worker with OffscreenCanvas is the next performance step.
+- WAV is the only audio output. MP3 and other encoders, video, office documents and fonts are marked Soon.
+- Automated tests were run as a scripted Playwright session, not yet as a committed test suite. Adding Vitest unit tests for `detect.ts`, `data.ts` and page-range parsing, and a Playwright suite, is the next step.
+- Not yet tested on real Safari or Firefox, or on low-memory phones.

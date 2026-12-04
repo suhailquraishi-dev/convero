@@ -1,0 +1,935 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  CircleAlert,
+  CircleCheck,
+  Download,
+  FileArchive,
+  FileText,
+  LoaderCircle,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { detectFile } from "@/lib/detect";
+import { FORMATS, IMAGE_INPUTS } from "@/lib/formats";
+import { acceptAttribute, acceptsFormat, defaultSettings, getTool, Settings, Tool, TOOLS, toolsForInput } from "@/lib/registry";
+import { describeError, runTool } from "@/lib/engines";
+import { pushRecent } from "@/lib/recent";
+import { cn, downloadBlob, formatBytes } from "@/lib/utils";
+import { CategoryIcon } from "../CategoryIcon";
+import { SettingsDialog } from "./SettingsDialog";
+import { SettingsFields } from "./SettingsFields";
+import type { CombineJob, Item, ResultFile } from "./types";
+
+const MAX_FILES = 100;
+const CONCURRENCY = 2;
+
+const DEFAULT_TARGET: Record<string, string> = {
+  png: "png-to-jpg",
+  jpg: "jpg-to-png",
+  webp: "webp-to-png",
+  svg: "svg-to-png",
+  gif: "gif-to-png",
+  bmp: "bmp-to-png",
+  avif: "avif-to-jpg",
+  ico: "ico-to-png",
+  pdf: "pdf-to-jpg",
+  mp3: "mp3-to-wav",
+  ogg: "ogg-to-wav",
+  flac: "flac-to-wav",
+  m4a: "m4a-to-wav",
+  aac: "aac-to-wav",
+  wav: "trim-audio",
+  mp4: "mp4-to-wav",
+  webm: "webm-to-wav",
+  mov: "mov-to-wav",
+  csv: "csv-to-json",
+  json: "json-formatter",
+  zip: "extract-zip",
+};
+
+let counter = 0;
+const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
+
+function initialSettings(tool: Tool | undefined): Settings {
+  return tool ? { ...defaultSettings(tool), ...(tool.preset ?? {}) } : {};
+}
+
+function makeResults(outputs: { blob: Blob; name: string; format: string }[]): ResultFile[] {
+  return outputs.map((o) => ({ ...o, id: uid(), url: URL.createObjectURL(o.blob), downloaded: false }));
+}
+
+function revokeAll(results: ResultFile[]) {
+  results.forEach((r) => URL.revokeObjectURL(r.url));
+}
+
+function isImage(format: string | null | undefined) {
+  return !!format && ["png", "jpg", "webp", "gif", "bmp", "svg", "avif", "ico"].includes(format);
+}
+
+export function Workspace({ tool }: { tool?: Tool }) {
+  const universal = !tool;
+  const [items, setItems] = useState<Item[]>([]);
+  const [combine, setCombine] = useState<CombineJob | null>(null);
+  const [toolSettings, setToolSettings] = useState<Settings>(() => initialSettings(tool));
+  const [dialogFor, setDialogFor] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const itemsRef = useRef(items);
+  const controllers = useRef(new Map<string, AbortController>());
+  const started = useRef(new Set<string>());
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  const update = useCallback((id: string, patch: Partial<Item> | ((it: Item) => Partial<Item>)) => {
+    setItems((list) => list.map((it) => (it.id === id ? { ...it, ...(typeof patch === "function" ? patch(it) : patch) } : it)));
+  }, []);
+
+  /* ----------------------------- adding files ----------------------------- */
+
+  const addFiles = useCallback(
+    async (incoming: File[]) => {
+      if (!incoming.length) return;
+      const room = MAX_FILES - itemsRef.current.length;
+      if (room <= 0) {
+        setNotice(`You can add up to ${MAX_FILES} files at a time.`);
+        return;
+      }
+      if (incoming.length > room) setNotice(`Only the first ${room} files were added. The limit is ${MAX_FILES} at a time.`);
+      else setNotice(null);
+      const fresh: Item[] = incoming.slice(0, room).map((file) => ({
+        id: uid(),
+        file,
+        format: null,
+        mismatch: false,
+        toolSlug: tool?.slug ?? null,
+        settings: initialSettings(tool),
+        status: "validating",
+        progress: null,
+        results: [],
+      }));
+      setItems((list) => [...list, ...fresh]);
+      setAnnouncement(`${fresh.length} file${fresh.length === 1 ? "" : "s"} added.`);
+
+      for (const it of fresh) {
+        const det = await detectFile(it.file).catch(() => ({ format: null, mismatch: false, extensionFormat: null }));
+        const previewUrl = isImage(det.format) && it.file.size < 40 * 1024 * 1024 ? URL.createObjectURL(it.file) : undefined;
+        if (tool) {
+          const ok = acceptsFormat(tool, det.format);
+          update(it.id, {
+            format: det.format,
+            mismatch: det.mismatch,
+            previewUrl,
+            status: ok ? "ready" : "unsupported",
+            error: ok
+              ? undefined
+              : `${tool.title} accepts ${tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files. This looks like ${det.format ? FORMATS[det.format]?.label ?? det.format.toUpperCase() : "an unknown type"}.`,
+          });
+        } else {
+          const candidates = toolsForInput(det.format);
+          const preferred = det.format ? DEFAULT_TARGET[det.format] : undefined;
+          const chosen = candidates.find((t) => t.slug === preferred) ?? candidates[0];
+          const soon = det.format ? TOOLS.find((t) => t.status === "soon" && t.inputs.includes(det.format!)) : undefined;
+          update(it.id, {
+            format: det.format,
+            mismatch: det.mismatch,
+            previewUrl,
+            toolSlug: chosen?.slug ?? null,
+            settings: initialSettings(chosen),
+            status: chosen ? "ready" : "unsupported",
+            error: chosen
+              ? undefined
+              : soon
+                ? `${soon.title} is coming soon. You can still bundle this file into a ZIP.`
+                : `${det.format ? FORMATS[det.format]?.label + " files aren't" : "This file type isn't"} supported yet. You can still bundle it into a ZIP.`,
+          });
+        }
+      }
+    },
+    [tool, update],
+  );
+
+  // Clipboard paste: images copied from screenshots or other apps.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      const files = [...(e.clipboardData?.files ?? [])].map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], `pasted-${Date.now()}-${i + 1}.${f.type.split("/")[1] || "bin"}`, { type: f.type })));
+      if (files.length) {
+        e.preventDefault();
+        addFiles(files);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [addFiles]);
+
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+
+  /* ------------------------------ running jobs ----------------------------- */
+
+  const runItem = useCallback(
+    async (id: string) => {
+      const it = itemsRef.current.find((x) => x.id === id);
+      const t = it?.toolSlug ? getTool(it.toolSlug) : undefined;
+      if (!it || !t) return;
+      const controller = new AbortController();
+      controllers.current.set(id, controller);
+      update(id, { status: "converting", progress: null, error: undefined, note: undefined });
+      try {
+        const res = await runTool(t, [it.file], it.settings, {
+          signal: controller.signal,
+          formats: [it.format],
+          onProgress: (p) => update(id, { progress: p }),
+        });
+        if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+        const results = makeResults(res.outputs);
+        update(id, (cur) => {
+          revokeAll(cur.results);
+          return { status: "completed", progress: 1, results, note: res.note };
+        });
+        pushRecent(t.slug);
+        setAnnouncement(`${it.file.name} converted.`);
+      } catch (e) {
+        const cancelled = e instanceof DOMException && e.name === "AbortError";
+        update(id, { status: cancelled ? "cancelled" : "failed", progress: null, error: cancelled ? undefined : describeError(e) });
+        setAnnouncement(cancelled ? `${it.file.name} cancelled.` : `${it.file.name} failed. ${describeError(e)}`);
+      } finally {
+        controllers.current.delete(id);
+        started.current.delete(id);
+      }
+    },
+    [update],
+  );
+
+  // Simple queue: start queued jobs while fewer than CONCURRENCY are running.
+  useEffect(() => {
+    let slots = CONCURRENCY - started.current.size;
+    for (const it of items) {
+      if (slots <= 0) break;
+      if (it.status === "queued" && !started.current.has(it.id)) {
+        started.current.add(it.id);
+        slots--;
+        runItem(it.id);
+      }
+    }
+  }, [items, runItem]);
+
+  const runnable = (it: Item) => !!it.toolSlug && ["ready", "failed", "cancelled"].includes(it.status);
+
+  const convertAll = () => {
+    setItems((list) =>
+      list.map((it) => (runnable(it) ? { ...it, status: "queued", progress: null, error: undefined, settings: tool && tool.mode === "each" ? toolSettings : it.settings } : it)),
+    );
+  };
+
+  const convertOne = (id: string) => {
+    update(id, (it) => ({ status: "queued", progress: null, error: undefined, settings: tool && tool.mode === "each" ? toolSettings : it.settings }));
+  };
+
+  const cancel = (id: string) => {
+    controllers.current.get(id)?.abort();
+    update(id, (it) => (it.status === "queued" ? { status: "cancelled" } : {}));
+  };
+
+  const remove = (id: string) => {
+    controllers.current.get(id)?.abort();
+    setItems((list) => {
+      const it = list.find((x) => x.id === id);
+      if (it) {
+        revokeAll(it.results);
+        if (it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+      }
+      return list.filter((x) => x.id !== id);
+    });
+  };
+
+  const clearAll = () => {
+    const pending = itemsRef.current.some((i) => i.results.some((r) => !r.downloaded)) || (combine?.results.some((r) => !r.downloaded) ?? false);
+    if (pending && !window.confirm("Remove all files? Converted results you haven't downloaded will be lost.")) return;
+    controllers.current.forEach((c) => c.abort());
+    itemsRef.current.forEach((it) => {
+      revokeAll(it.results);
+      if (it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+    });
+    if (combine) revokeAll(combine.results);
+    setItems([]);
+    setCombine(null);
+    setNotice(null);
+  };
+
+  const move = (id: string, dir: -1 | 1) => {
+    setItems((list) => {
+      const i = list.findIndex((x) => x.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  };
+
+  const combineController = useRef<AbortController | null>(null);
+  const runCombine = async (t: Tool, settings: Settings) => {
+    const eligible = itemsRef.current.filter((it) => it.status !== "validating" && acceptsFormat(t, it.format));
+    if (t.minFiles && eligible.length < t.minFiles) {
+      setNotice(`${t.title} needs at least ${t.minFiles} files.`);
+      return;
+    }
+    if (!eligible.length) return;
+    if (combine) revokeAll(combine.results);
+    const controller = new AbortController();
+    combineController.current = controller;
+    const inputBytes = eligible.reduce((n, it) => n + it.file.size, 0);
+    setCombine({ toolSlug: t.slug, status: "converting", progress: null, results: [], inputBytes });
+    try {
+      const res = await runTool(
+        t,
+        eligible.map((i) => i.file),
+        settings,
+        { signal: controller.signal, formats: eligible.map((i) => i.format), onProgress: (p) => setCombine((c) => (c ? { ...c, progress: p } : c)) },
+      );
+      setCombine({ toolSlug: t.slug, status: "completed", progress: 1, results: makeResults(res.outputs), note: res.note, inputBytes });
+      pushRecent(t.slug);
+      setAnnouncement(`${t.title} finished.`);
+    } catch (e) {
+      const cancelled = e instanceof DOMException && e.name === "AbortError";
+      setCombine({ toolSlug: t.slug, status: cancelled ? "cancelled" : "failed", progress: null, error: cancelled ? undefined : describeError(e), results: [], inputBytes });
+      setAnnouncement(cancelled ? "Cancelled." : `${t.title} failed. ${describeError(e)}`);
+    }
+  };
+
+  /* ------------------------------- downloads ------------------------------ */
+
+  const markDownloaded = (ids: string[]) => {
+    const set = new Set(ids);
+    setItems((list) => list.map((it) => (it.results.some((r) => set.has(r.id)) ? { ...it, results: it.results.map((r) => (set.has(r.id) ? { ...r, downloaded: true } : r)) } : it)));
+    setCombine((c) => (c ? { ...c, results: c.results.map((r) => (set.has(r.id) ? { ...r, downloaded: true } : r)) } : c));
+  };
+
+  const downloadOne = (r: ResultFile) => {
+    downloadBlob(r.blob, r.name);
+    markDownloaded([r.id]);
+  };
+
+  const allResults = useMemo(() => [...items.flatMap((i) => i.results), ...(combine?.results ?? [])], [items, combine]);
+  const [zipping, setZipping] = useState(false);
+  const downloadAll = async () => {
+    if (allResults.length === 1) return downloadOne(allResults[0]);
+    setZipping(true);
+    try {
+      const { buildZip } = await import("@/lib/engines/zip");
+      const blob = await buildZip(allResults.map((r) => ({ name: r.name, blob: r.blob })), 1);
+      downloadBlob(blob, `convero-${new Date().toISOString().slice(0, 10)}.zip`);
+      markDownloaded(allResults.map((r) => r.id));
+    } catch (e) {
+      setNotice(describeError(e));
+    } finally {
+      setZipping(false);
+    }
+  };
+
+  // Warn before leaving with active jobs or results that were never downloaded.
+  const busy = items.some((i) => i.status === "converting" || i.status === "queued") || combine?.status === "converting";
+  const unsaved = allResults.some((r) => !r.downloaded);
+  useEffect(() => {
+    if (!busy && !unsaved) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [busy, unsaved]);
+
+  // Release object URLs when the workspace unmounts.
+  useEffect(
+    () => () => {
+      itemsRef.current.forEach((it) => {
+        revokeAll(it.results);
+        if (it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+      });
+      controllers.current.forEach((c) => c.abort());
+    },
+    [],
+  );
+
+  /* -------------------------------- render -------------------------------- */
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    addFiles([...e.dataTransfer.files]);
+  };
+
+  const readyCount = items.filter(runnable).length;
+  const dialogItem = items.find((i) => i.id === dialogFor);
+  const dialogTool = dialogItem?.toolSlug ? getTool(dialogItem.toolSlug) : undefined;
+
+  const combineOptions: Tool[] = useMemo(() => {
+    if (!universal || !items.length) return [];
+    const usable = items.filter((i) => i.status !== "validating");
+    if (!usable.length) return [];
+    const list: Tool[] = [];
+    const all = (pred: (f: string | null) => boolean) => usable.every((i) => pred(i.format));
+    if (usable.length >= 2 && all((f) => f === "pdf")) list.push(getTool("merge-pdf")!);
+    if (all((f) => !!f && IMAGE_INPUTS.includes(f))) list.push(getTool("images-to-pdf")!);
+    list.push(getTool("create-zip")!);
+    return list;
+  }, [items, universal]);
+
+  const accept = tool ? acceptAttribute(tool) : undefined;
+  const empty = items.length === 0;
+
+  return (
+    <section
+      aria-label={tool ? `${tool.title} workspace` : "File converter"}
+      className="relative rounded-panel bg-surface text-fg shadow-panel"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!dragging) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={onDrop}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        multiple={!tool || tool.mode === "combine" || tool.mode === "each"}
+        accept={accept}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          addFiles([...(e.target.files ?? [])]);
+          e.target.value = "";
+        }}
+      />
+      <div aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+
+      {dragging && (
+        <div className="iridescent pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-[20px] border-2 border-dashed border-white/80 animate-fade-in">
+          <p className="rounded-full bg-white/80 px-5 py-2 text-[15px] font-medium text-fg shadow-card">Drop to add files</p>
+        </div>
+      )}
+
+      {empty ? (
+        <div className="p-3 sm:p-4">
+          <div className="flex flex-col items-center justify-center rounded-[18px] border border-dashed border-line-strong bg-sunken/60 px-6 py-12 text-center sm:py-16">
+            <div className="iridescent grid size-14 place-items-center rounded-2xl shadow-card">
+              <Upload size={22} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <h2 className="mt-5 text-[20px] font-semibold leading-7 tracking-[-0.01em]">{tool ? `Add files to ${tool.title.toLowerCase().startsWith("pdf") || tool.title.includes(" to ") ? "convert" : "start"}` : "Drop files to convert"}</h2>
+            <p className="mt-1.5 max-w-md text-[14px] leading-5 text-fg-2">
+              {tool
+                ? `Accepts ${tool.inputs.includes("any") ? "any file" : tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} up to ${tool.maxSizeMB} MB each.`
+                : "Images, PDFs, audio, video soundtracks, CSV, JSON and ZIP. Drag and drop, paste, or browse."}
+            </p>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-fg px-6 text-[15px] font-medium text-white transition-colors hover:bg-ink-3"
+            >
+              <Plus size={18} aria-hidden="true" /> Choose files
+            </button>
+            <p className="mt-3 text-[13px] text-fg-3">or paste with Ctrl+V. Files stay on your device.</p>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
+            <h2 className="mr-auto text-[15px] font-semibold">
+              {items.length} file{items.length === 1 ? "" : "s"}
+            </h2>
+            {universal && <BulkTarget items={items} onPick={(map) => setItems((list) => list.map((it) => (map.has(it.id) ? { ...it, toolSlug: map.get(it.id)!.slug, settings: initialSettings(map.get(it.id)), status: it.status === "completed" ? "ready" : it.status } : it)))} />}
+            <button type="button" onClick={() => inputRef.current?.click()} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[14px] font-medium hover:bg-sunken">
+              <Plus size={16} aria-hidden="true" /> Add files
+            </button>
+            <button type="button" onClick={clearAll} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-fg-2 hover:bg-sunken">
+              <Trash2 size={16} aria-hidden="true" /> Clear
+            </button>
+          </div>
+
+          {(notice || offline) && (
+            <div className="space-y-2 px-4 pt-3 sm:px-5">
+              {offline && (
+                <p className="flex items-center gap-2 rounded-control bg-sunken px-3 py-2 text-[13px] text-fg-2">
+                  <WifiOff size={15} aria-hidden="true" /> You are offline. Tools that run in your browser keep working.
+                </p>
+              )}
+              {notice && (
+                <p role="status" className="flex items-center gap-2 rounded-control bg-warn-soft px-3 py-2 text-[13px] text-warn">
+                  <CircleAlert size={15} aria-hidden="true" /> {notice}
+                  <button type="button" className="ml-auto" onClick={() => setNotice(null)} aria-label="Dismiss">
+                    <X size={14} />
+                  </button>
+                </p>
+              )}
+            </div>
+          )}
+
+          <ul className="divide-y divide-line">
+            {items.map((it, index) => (
+              <FileRow
+                key={it.id}
+                item={it}
+                index={index}
+                count={items.length}
+                universal={universal}
+                orderable={!!tool && tool.mode === "combine"}
+                onTool={(slug) => {
+                  const t = getTool(slug);
+                  update(it.id, (cur) => {
+                    revokeAll(cur.results);
+                    return { toolSlug: slug, settings: initialSettings(t), status: "ready", results: [], note: undefined, error: undefined };
+                  });
+                }}
+                onSettings={() => setDialogFor(it.id)}
+                onConvert={() => convertOne(it.id)}
+                onCancel={() => cancel(it.id)}
+                onRemove={() => remove(it.id)}
+                onMove={(d) => move(it.id, d)}
+                onDownload={downloadOne}
+                showConvert={!tool || tool.mode === "each"}
+              />
+            ))}
+          </ul>
+
+          {tool && tool.settings.length > 0 && (
+            <div className="border-t border-line px-4 py-5 sm:px-5">
+              <div className="mb-4 flex items-center gap-2">
+                <SlidersHorizontal size={16} className="text-fg-2" aria-hidden="true" />
+                <h3 className="text-[15px] font-semibold">Options</h3>
+                <button type="button" onClick={() => setToolSettings(initialSettings(tool))} className="ml-auto rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-2 hover:bg-sunken">
+                  Reset
+                </button>
+              </div>
+              <SettingsFields defs={tool.settings} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
+            </div>
+          )}
+
+          {combine && <CombineCard job={combine} onDownload={downloadOne} onCancel={() => combineController.current?.abort()} />}
+
+          <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+            {universal && combineOptions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] text-fg-3">Or combine all:</span>
+                {combineOptions.map((t) => (
+                  <button
+                    key={t.slug}
+                    type="button"
+                    disabled={combine?.status === "converting"}
+                    onClick={() => runCombine(t, initialSettings(t))}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[14px] font-medium hover:bg-sunken disabled:opacity-50"
+                  >
+                    {t.slug === "create-zip" ? <FileArchive size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+                    {t.action}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              {allResults.length > 0 && (
+                <button
+                  type="button"
+                  onClick={downloadAll}
+                  disabled={zipping}
+                  className="inline-flex h-12 items-center gap-2 rounded-full border border-line px-5 text-[15px] font-medium hover:bg-sunken disabled:opacity-60"
+                >
+                  {zipping ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
+                  {allResults.length === 1 ? "Download" : `Download all (${allResults.length}) as ZIP`}
+                </button>
+              )}
+              {tool?.mode === "combine" ? (
+                <button
+                  type="button"
+                  onClick={() => runCombine(tool, toolSettings)}
+                  disabled={combine?.status === "converting" || items.filter((i) => acceptsFormat(tool, i.format)).length < (tool.minFiles ?? 1)}
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-fg px-6 text-[15px] font-medium text-white transition-colors hover:bg-ink-3 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {combine?.status === "converting" && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
+                  {tool.title}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={convertAll}
+                  disabled={readyCount === 0}
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-fg px-6 text-[15px] font-medium text-white transition-colors hover:bg-ink-3 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {busy && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
+                  {readyCount > 1 ? `Convert ${readyCount} files` : readyCount === 1 ? "Convert" : busy ? "Converting" : "Convert"}
+                </button>
+              )}
+            </div>
+          </div>
+          {tool?.mode === "combine" && tool.minFiles && items.length < tool.minFiles && (
+            <p className="px-5 pb-4 text-right text-[13px] text-fg-3">Add at least {tool.minFiles} files.</p>
+          )}
+        </div>
+      )}
+
+      {dialogItem && dialogTool && (
+        <SettingsDialog
+          tool={dialogTool}
+          fileName={dialogItem.file.name}
+          initial={dialogItem.settings}
+          sameToolCount={items.filter((i) => i.toolSlug === dialogTool.slug).length}
+          onClose={() => setDialogFor(null)}
+          onApply={(settings, all) => {
+            setItems((list) =>
+              list.map((it) => (it.id === dialogItem.id || (all && it.toolSlug === dialogTool.slug) ? { ...it, settings, status: it.status === "completed" ? "ready" : it.status } : it)),
+            );
+            setDialogFor(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------------ */
+
+function BulkTarget({ items, onPick }: { items: Item[]; onPick: (map: Map<string, Tool>) => void }) {
+  const usable = items.filter((i) => i.format && toolsForInput(i.format).length);
+  const options = useMemo(() => {
+    if (usable.length < 2) return [];
+    const key = (t: Tool) => (t.kind === "convert" ? `to:${t.output}` : `do:${t.slug}`);
+    const sets = usable.map((i) => new Map(toolsForInput(i.format).map((t) => [key(t), t])));
+    const shared = [...sets[0].keys()].filter((k) => sets.every((s) => s.has(k)));
+    return shared.map((k) => ({ key: k, label: k.startsWith("to:") ? `Convert all to ${FORMATS[k.slice(3)]?.label}` : `${sets[0].get(k)!.action} all`, sets }));
+  }, [usable]);
+  if (!options.length) return null;
+  return (
+    <select
+      aria-label="Set the same action for all files"
+      className="h-10 rounded-full border border-line bg-surface px-3 text-[14px] font-medium hover:bg-sunken"
+      value=""
+      onChange={(e) => {
+        const opt = options.find((o) => o.key === e.target.value);
+        if (!opt) return;
+        const map = new Map<string, Tool>();
+        usable.forEach((it, i) => map.set(it.id, opt.sets[i].get(opt.key)!));
+        onPick(map);
+      }}
+    >
+      <option value="">Apply to all…</option>
+      {options.map((o) => (
+        <option key={o.key} value={o.key}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function StatusBadge({ item }: { item: Item }) {
+  const map = {
+    validating: { text: "Checking", cls: "bg-sunken text-fg-2", icon: <LoaderCircle size={13} className="animate-spin" /> },
+    ready: { text: "Ready", cls: "bg-sunken text-fg-2", icon: null },
+    unsupported: { text: "Not supported", cls: "bg-warn-soft text-warn", icon: <Ban size={13} /> },
+    queued: { text: "Queued", cls: "bg-sunken text-fg-2", icon: null },
+    converting: { text: item.progress != null ? `${Math.round(item.progress * 100)}%` : "Converting", cls: "bg-accent-soft text-accent", icon: <LoaderCircle size={13} className="animate-spin" /> },
+    completed: { text: "Done", cls: "bg-success-soft text-success", icon: <CircleCheck size={13} /> },
+    failed: { text: "Failed", cls: "bg-danger-soft text-danger", icon: <CircleAlert size={13} /> },
+    cancelled: { text: "Cancelled", cls: "bg-sunken text-fg-2", icon: <X size={13} /> },
+  }[item.status];
+  return (
+    <span className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium", map.cls)}>
+      {map.icon}
+      {map.text}
+    </span>
+  );
+}
+
+function Thumb({ url, format, alt }: { url?: string; format: string | null; alt: string }) {
+  const cat = format ? FORMATS[format]?.category : undefined;
+  if (url)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={url} alt={alt} className="size-11 shrink-0 rounded-[10px] border border-line bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] object-cover" />
+    );
+  return (
+    <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-sunken text-fg-2" aria-hidden="true">
+      {cat ? <CategoryIcon category={cat} size={18} /> : <FileText size={18} strokeWidth={1.75} />}
+    </span>
+  );
+}
+
+function FileRow({
+  item,
+  index,
+  count,
+  universal,
+  orderable,
+  showConvert,
+  onTool,
+  onSettings,
+  onConvert,
+  onCancel,
+  onRemove,
+  onMove,
+  onDownload,
+}: {
+  item: Item;
+  index: number;
+  count: number;
+  universal: boolean;
+  orderable: boolean;
+  showConvert: boolean;
+  onTool: (slug: string) => void;
+  onSettings: () => void;
+  onConvert: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+  onMove: (dir: -1 | 1) => void;
+  onDownload: (r: ResultFile) => void;
+}) {
+  const fmt = item.format ? FORMATS[item.format] : undefined;
+  const candidates = universal ? toolsForInput(item.format) : [];
+  const converts = candidates.filter((t) => t.kind === "convert");
+  const edits = candidates.filter((t) => t.kind === "edit");
+  const t = item.toolSlug ? getTool(item.toolSlug) : undefined;
+  const active = item.status === "converting" || item.status === "queued";
+
+  return (
+    <li className="px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
+        {orderable && (
+          <div className="flex flex-col">
+            <button type="button" onClick={() => onMove(-1)} disabled={index === 0} className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30" aria-label={`Move ${item.file.name} up`}>
+              <ArrowUp size={14} />
+            </button>
+            <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30" aria-label={`Move ${item.file.name} down`}>
+              <ArrowDown size={14} />
+            </button>
+          </div>
+        )}
+        <Thumb url={item.previewUrl} format={item.format} alt="" />
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="truncate text-[14px] font-medium" title={item.file.name}>
+            {item.file.name}
+          </p>
+          <p className="tabular text-[13px] text-fg-3">
+            {fmt?.label ?? "Unknown"} · {formatBytes(item.file.size)}
+            {item.mismatch && <span className="text-warn"> · extension doesn&apos;t match contents</span>}
+          </p>
+        </div>
+
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          {universal && candidates.length > 0 && (
+            <select
+              aria-label={`Action for ${item.file.name}`}
+              value={item.toolSlug ?? ""}
+              disabled={active}
+              onChange={(e) => onTool(e.target.value)}
+              className="h-10 min-w-0 flex-1 rounded-full border border-line bg-surface pl-3 pr-2 text-[14px] font-medium hover:border-line-strong sm:w-48 sm:flex-none"
+            >
+              {converts.length > 0 && (
+                <optgroup label="Convert to">
+                  {converts.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.action}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {edits.length > 0 && (
+                <optgroup label="Edit">
+                  {edits.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.action}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          )}
+          {universal && t && t.settings.length > 0 && (
+            <button type="button" onClick={onSettings} disabled={active} className="grid size-10 shrink-0 place-items-center rounded-full border border-line text-fg-2 hover:bg-sunken disabled:opacity-40" aria-label={`Options for ${item.file.name}`}>
+              <SlidersHorizontal size={16} />
+            </button>
+          )}
+          <StatusBadge item={item} />
+          {showConvert && (item.status === "ready" || item.status === "failed" || item.status === "cancelled" || item.status === "completed") && t && (
+            <button
+              type="button"
+              onClick={onConvert}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken"
+              aria-label={item.status === "ready" ? `Convert ${item.file.name}` : `Convert ${item.file.name} again`}
+              title={item.status === "ready" ? "Convert this file" : "Convert again"}
+            >
+              <RefreshCw size={16} />
+            </button>
+          )}
+          {active ? (
+            <button type="button" onClick={onCancel} className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken" aria-label={`Cancel ${item.file.name}`} title="Cancel">
+              <X size={16} />
+            </button>
+          ) : (
+            <button type="button" onClick={onRemove} className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken" aria-label={`Remove ${item.file.name}`} title="Remove">
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {item.status === "converting" && (
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label={`Converting ${item.file.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress != null ? Math.round(item.progress * 100) : undefined}>
+          {item.progress != null ? (
+            <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.max(4, item.progress * 100)}%` }} />
+          ) : (
+            <div className="h-full w-1/3 animate-[indeterminate_1.2s_ease-in-out_infinite] rounded-full bg-accent" />
+          )}
+        </div>
+      )}
+
+      {(item.status === "failed" || item.status === "unsupported") && item.error && (
+        <p className="mt-2 flex items-start gap-2 text-[13px] leading-5 text-danger" role={item.status === "failed" ? "alert" : undefined}>
+          <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            {item.error}
+            {item.status === "unsupported" && !universal && (
+              <>
+                {" "}
+                <Link href="/" className="underline">
+                  Try the universal converter
+                </Link>
+              </>
+            )}
+          </span>
+        </p>
+      )}
+
+      {item.status === "completed" && <ResultList results={item.results} inputSize={item.file.size} inputPreview={item.previewUrl} note={item.note} onDownload={onDownload} />}
+    </li>
+  );
+}
+
+function SizeDelta({ before, after }: { before: number; after: number }) {
+  const diff = (after - before) / before;
+  if (!Number.isFinite(diff)) return null;
+  const pct = Math.round(Math.abs(diff) * 100);
+  if (pct === 0) return <span className="text-fg-3">same size</span>;
+  return diff < 0 ? <span className="font-medium text-success">{pct}% smaller</span> : <span className="font-medium text-warn">{pct}% larger</span>;
+}
+
+function ResultList({ results, inputSize, inputPreview, note, onDownload }: { results: ResultFile[]; inputSize: number; inputPreview?: string; note?: string; onDownload: (r: ResultFile) => void }) {
+  const single = results.length === 1;
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? results : results.slice(0, 6);
+  return (
+    <div className="mt-3 rounded-card border border-line bg-sunken/50 p-2 sm:ml-14">
+      {note && (
+        <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-[13px] leading-5 text-fg-2">
+          <CircleAlert size={15} className="mt-0.5 shrink-0 text-fg-3" aria-hidden="true" />
+          {note}
+        </p>
+      )}
+      {single && inputPreview && isImage(results[0].format) && (
+        <div className="mb-2 grid grid-cols-2 gap-2 px-1 pt-1">
+          {[
+            { label: "Before", url: inputPreview },
+            { label: "After", url: results[0].url },
+          ].map((p) => (
+            <figure key={p.label} className="overflow-hidden rounded-[12px] border border-line bg-surface">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt={`${p.label} conversion preview`} className="h-32 w-full bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:12px_12px] object-contain sm:h-40" />
+              <figcaption className="border-t border-line px-3 py-1.5 text-[12px] font-medium text-fg-2">{p.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      <ul className="space-y-1">
+        {visible.map((r) => (
+          <li key={r.id} className="flex items-center gap-3 rounded-[10px] bg-surface px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-medium" title={r.name}>
+                {r.name}
+              </p>
+              <p className="tabular text-[13px] text-fg-3">
+                {FORMATS[r.format]?.label ?? r.format.toUpperCase()} · {single ? `${formatBytes(inputSize)} → ` : ""}
+                {formatBytes(r.blob.size)}
+                {single && (
+                  <>
+                    {" · "}
+                    <SizeDelta before={inputSize} after={r.blob.size} />
+                  </>
+                )}
+              </p>
+            </div>
+            <button type="button" onClick={() => onDownload(r)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] font-medium text-white hover:bg-ink-3">
+              <Download size={16} aria-hidden="true" />
+              <span className="hidden sm:inline">{r.downloaded ? "Again" : "Download"}</span>
+              <span className="sr-only sm:hidden">Download {r.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {results.length > 6 && (
+        <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-1 w-full rounded-[10px] py-2 text-[13px] font-medium text-fg-2 hover:bg-surface">
+          {showAll ? "Show fewer" : `Show all ${results.length} files`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CombineCard({ job, onDownload, onCancel }: { job: CombineJob; onDownload: (r: ResultFile) => void; onCancel: () => void }) {
+  const t = getTool(job.toolSlug)!;
+  return (
+    <div className="border-t border-line px-4 py-4 sm:px-5" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <span className="grid size-11 place-items-center rounded-[10px] bg-sunken text-fg-2">
+          <CategoryIcon category={t.category} />
+        </span>
+        <div className="flex-1">
+          <p className="text-[14px] font-medium">{t.title}</p>
+          <p className="text-[13px] text-fg-3">
+            {job.status === "converting" ? (job.progress != null ? `Working… ${Math.round(job.progress * 100)}%` : "Working…") : job.status === "completed" ? "Finished" : job.status === "cancelled" ? "Cancelled" : "Failed"}
+          </p>
+        </div>
+        {job.status === "converting" && (
+          <button type="button" onClick={onCancel} className="h-10 rounded-full px-4 text-[14px] font-medium text-fg-2 hover:bg-sunken">
+            Cancel
+          </button>
+        )}
+      </div>
+      {job.status === "failed" && job.error && (
+        <p className="mt-2 flex items-start gap-2 text-[13px] text-danger" role="alert">
+          <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {job.error}
+        </p>
+      )}
+      {job.status === "completed" && <ResultList results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} />}
+    </div>
+  );
+}
+
