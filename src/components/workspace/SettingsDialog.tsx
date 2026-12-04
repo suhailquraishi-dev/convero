@@ -65,7 +65,7 @@ export function SettingsDialog({
         aria-labelledby="settings-title"
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-panel bg-surface shadow-pop animate-sheet-in sm:rounded-panel"
+        className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-panel bg-surface shadow-pop animate-sheet-in sm:rounded-xl"
       >
         <div className="flex items-start gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
@@ -83,8 +83,8 @@ export function SettingsDialog({
         <div className="overflow-y-auto px-5 py-5 sm:px-6">
           <SettingsFields defs={tool.settings} values={values} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />
           {sameToolCount > 1 && (
-            <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-control bg-sunken px-3 text-[14px]">
-              <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} className="size-5 accent-[var(--color-accent)]" />
+            <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-sunken px-3 text-[14px]">
+              <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />
               Apply to all {sameToolCount} files using {tool.title}
             </label>
           )}
@@ -97,7 +97,7 @@ export function SettingsDialog({
           <button type="button" onClick={onClose} className="h-11 rounded-full border border-line px-5 text-[14px] font-medium hover:bg-sunken">
             Cancel
           </button>
-          <button type="button" onClick={() => onApply(values, applyAll)} className="h-11 rounded-full bg-fg px-5 text-[14px] font-medium text-white hover:bg-ink-3">
+          <button type="button" onClick={() => onApply(values, applyAll)} className="h-11 rounded-full bg-fg px-5 text-[14px] font-medium text-white hover:bg-ink-2">
             Save options
           </button>
         </div>

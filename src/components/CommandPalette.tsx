@@ -121,7 +121,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Search tools"
-        className="w-full max-w-xl overflow-hidden rounded-card bg-surface shadow-pop animate-sheet-in"
+        className="w-full max-w-xl overflow-hidden rounded-lg bg-surface shadow-pop animate-sheet-in"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >

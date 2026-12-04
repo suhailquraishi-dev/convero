@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/Hero";
-import { Footer } from "@/components/Footer";
+import { PageIntro, PageShell } from "@/components/Hero";
 import { Workspace } from "@/components/workspace/Workspace";
 
 export const metadata: Metadata = {
@@ -11,12 +10,13 @@ export const metadata: Metadata = {
 
 export default function ConvertPage() {
   return (
-    <>
-      <Hero title="Universal converter" subtitle="Drop files of any supported type. Each one gets its own output and options.">
-        <Workspace />
-      </Hero>
-      <main id="main" className="flex-1" />
-      <Footer />
-    </>
+    <PageShell>
+      <PageIntro title="Universal converter" description="Add files of any supported type. Each one gets its own output and options." />
+      <div className="container-page pb-20">
+        <div className="max-w-[1040px]">
+          <Workspace />
+        </div>
+      </div>
+    </PageShell>
   );
 }
