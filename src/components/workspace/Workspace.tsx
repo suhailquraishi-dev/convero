@@ -854,7 +854,9 @@ function SizeDelta({ before, after }: { before: number; after: number }) {
 function ResultList({ results, inputSize, inputPreview, note, onDownload }: { results: ResultFile[]; inputSize: number; inputPreview?: string; note?: string; onDownload: (r: ResultFile) => void }) {
   const single = results.length === 1;
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? results : results.slice(0, 6);
+  // Keep files from the same folder together (ZIP extraction).
+  const ordered = results.some((r) => r.name.includes("/")) ? [...results].sort((a, b) => a.name.localeCompare(b.name)) : results;
+  const visible = showAll ? ordered : ordered.slice(0, 6);
   return (
     <div className="mt-3 rounded-lg border border-line bg-sunken p-2 sm:ml-14">
       {note && (
@@ -870,7 +872,8 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
           <li key={r.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold" title={r.name}>
-                {r.name}
+                {r.name.includes("/") && <span className="font-normal text-fg-3">{r.name.slice(0, r.name.lastIndexOf("/") + 1)}</span>}
+                {r.name.slice(r.name.lastIndexOf("/") + 1)}
               </p>
               <p className="tabular text-meta text-fg-3">
                 {FORMATS[r.format]?.label ?? r.format.toUpperCase()} · {single ? `${formatBytes(inputSize)} → ` : ""}

@@ -56,3 +56,18 @@ Date: 4 December 2026. Browser: Chromium (Playwright), against `next dev`. Fixtu
 | Longest gap between frames while converting it | 50 ms with the worker, 83 ms with the worker disabled. Headless desktop Chromium already encodes off the main thread, so the gain shows most on slower phones and on target-size compression, which encodes many times |
 | Fallback with `OffscreenCanvas` removed | Pass: same output from the main thread |
 | Cancel during a target-size compression | Pass: status became Cancelled straight away |
+
+## Redesign QA (branch `redesign`)
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `next build` | Pass |
+| Horizontal overflow on 12 pages at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px | None |
+| axe-core (WCAG 2.0, 2.1, 2.2 A and AA, best practice) on 12 pages | 0 violations |
+| axe on open states: Tools menu, search palette, file queue, format picker, results | 0 violations once animations settle; the picker's popover covering the next row's trigger is expected |
+| Full conversion regression (both suites above) | Same results as before the redesign, no page errors |
+| Search: "png to jpg", "jpeg webp", "shrink photo", "combine pdf", "unzip", ".mp3", "cut song", "beautify json" | The expected tool is first in every case |
+| PDF thumbnails: clicking page 2 on Delete PDF pages | Page field becomes `1-2` |
+| Trim waveform: start handle to 0.5 s | Start field becomes 0.5; end clamps to the real 2.0 s length |
+| JSON paste, format, copy | Clipboard holds the formatted JSON |
+| Compare slider on PNG to JPG | Before and after shown in place, operable by keyboard |
