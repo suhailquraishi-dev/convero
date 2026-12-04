@@ -114,7 +114,7 @@ export async function runPdf(tool: Tool, files: File[], s: Settings, ctx: RunCon
       const margin = Number(s.margin) || 0;
       for (let i = 0; i < files.length; i++) {
         throwIfAborted(signal);
-        const img = await imageForPdf(files[i], ctx.formats[i]);
+        const img = await imageForPdf(files[i], ctx.formats[i], signal);
         const embedded = img.kind === "png" ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
         let pw: number;
         let ph: number;
