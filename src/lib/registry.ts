@@ -662,3 +662,8 @@ export function isVisible(def: SettingDef, values: Settings) {
   if (c.not !== undefined) return v !== c.not;
   return true;
 }
+
+/** Icon format for a tool: the output when it has one, else the first input. */
+export function toolIconFormat(t: Tool) {
+  return t.output === "same" || t.output === "any" ? (t.inputs[0] === "any" ? "zip" : t.inputs[0]) : t.output;
+}

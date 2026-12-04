@@ -81,3 +81,33 @@ export async function runPdfjs(tool: Tool, files: File[], s: Settings, ctx: RunC
     await task.destroy();
   }
 }
+
+/**
+ * Render small page thumbnails for page selection. Calls onPage as each one is
+ * ready so the grid fills progressively. Returns the page count.
+ */
+export async function renderThumbnails(file: File, width: number, onCount: (n: number) => void, onPage: (index: number, url: string, rotation: number) => void, signal: AbortSignal, limit = 300) {
+  const { doc, task } = await open(file);
+  try {
+    onCount(doc.numPages);
+    const n = Math.min(doc.numPages, limit);
+    for (let i = 0; i < n; i++) {
+      if (signal.aborted) return doc.numPages;
+      const page = await doc.getPage(i + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: (width * 2) / base.width });
+      const { c, ctx } = makeCanvas(Math.floor(viewport.width), Math.floor(viewport.height));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvas: c, canvasContext: ctx, viewport }).promise;
+      const blob = await encodeCanvas(c, "jpg", 0.8);
+      c.width = c.height = 0;
+      page.cleanup();
+      if (signal.aborted) return doc.numPages;
+      onPage(i, URL.createObjectURL(blob), page.rotate);
+    }
+    return doc.numPages;
+  } finally {
+    task.destroy().catch(() => {});
+  }
+}

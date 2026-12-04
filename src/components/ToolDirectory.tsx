@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { CATEGORIES, Category } from "@/lib/formats";
-import { TOOLS } from "@/lib/registry";
+import { TOOLS, toolIconFormat } from "@/lib/registry";
 import { cn } from "@/lib/utils";
-import { CategoryIcon } from "./CategoryIcon";
+import { FileIcon } from "./FileIcon";
 import { searchTools } from "./CommandPalette";
 
-/** Every tool in the registry, grouped by category, with search and filter. */
+/** All tools grouped by category as compact, scannable lists. Planned tools sit in one quiet line per group. */
 export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; headingLevel?: 2 | 3 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Category | "all">(only ?? "all");
@@ -17,27 +17,31 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
 
   const matches = useMemo(() => new Set(searchTools(query, TOOLS).map((t) => t.slug)), [query]);
   const groups = CATEGORIES.filter((c) => (filter === "all" ? true : c.id === filter))
-    .map((c) => ({ ...c, tools: TOOLS.filter((t) => t.category === c.id && matches.has(t.slug)) }))
-    .filter((g) => g.tools.length);
-  const total = groups.reduce((n, g) => n + g.tools.length, 0);
-  const available = groups.reduce((n, g) => n + g.tools.filter((t) => t.status === "available").length, 0);
+    .map((c) => {
+      const list = TOOLS.filter((t) => t.category === c.id && matches.has(t.slug));
+      return { ...c, ready: list.filter((t) => t.status === "available"), planned: list.filter((t) => t.status !== "available") };
+    })
+    .filter((g) => g.ready.length || g.planned.length)
+    // Categories with working tools first.
+    .sort((a, b) => Number(b.ready.length > 0) - Number(a.ready.length > 0));
+  const ready = groups.reduce((n, g) => n + g.ready.length, 0);
 
   return (
     <div>
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <label className="relative block md:w-80">
           <span className="sr-only">Filter tools</span>
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by format or tool"
-            className="h-11 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-[15px] placeholder:text-fg-3 hover:border-line-strong"
+            className="h-11 w-full rounded-md border border-line-strong bg-surface pl-9 pr-3 text-body placeholder:text-fg-3 hover:border-fg/30"
           />
         </label>
         {!only && (
-          <div role="group" aria-label="Category" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 md:pb-0">
+          <div role="group" aria-label="Category" className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
             {[{ id: "all" as const, label: "All" }, ...CATEGORIES].map((c) => (
               <button
                 key={c.id}
@@ -45,8 +49,8 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
                 aria-pressed={filter === c.id}
                 onClick={() => setFilter(c.id)}
                 className={cn(
-                  "h-11 shrink-0 rounded-full px-4 text-[14px] font-medium transition-colors",
-                  filter === c.id ? "bg-fg text-white" : "border border-line bg-surface text-fg-2 hover:text-fg",
+                  "h-11 shrink-0 rounded-md px-3 text-sm font-semibold transition-colors duration-[120ms]",
+                  filter === c.id ? "bg-ink text-white" : "text-fg-2 hover:bg-sunken hover:text-fg",
                 )}
               >
                 {c.label}
@@ -54,54 +58,47 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
             ))}
           </div>
         )}
-        <p className="tabular text-[13px] text-fg-3 md:ml-auto" aria-live="polite">
-          {available} ready · {total - available} coming soon
+        <p className="tabular text-meta text-fg-3 md:ml-auto" aria-live="polite">
+          {ready} {ready === 1 ? "tool" : "tools"}
         </p>
       </div>
 
-      {groups.length === 0 && <p className="mt-10 text-center text-[15px] text-fg-2">No tools match &ldquo;{query}&rdquo;. Try a format like PNG or PDF.</p>}
+      {groups.length === 0 && <p className="mt-10 text-center text-body text-fg-2">No tools match &ldquo;{query}&rdquo;. Try a format like PNG or PDF.</p>}
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-x-8 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
         {groups.map((g) => (
-          <section key={g.id} aria-labelledby={`cat-${g.id}`} className="rounded-panel border border-line bg-surface p-5 shadow-card sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-sunken text-fg">
-                <CategoryIcon category={g.id} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <H id={`cat-${g.id}`} className="text-[18px] font-semibold leading-7">
-                  {g.label}
-                </H>
-                <p className="text-[14px] leading-5 text-fg-2">{g.blurb}</p>
-              </div>
-              {!only && (
-                <Link href={`/tools/${g.id}`} className="hidden shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-2 hover:bg-sunken hover:text-fg sm:inline-flex">
-                  View <ArrowRight size={14} aria-hidden="true" />
+          <section key={g.id} aria-labelledby={`cat-${g.id}`} className={cn(only && "md:col-span-2 lg:col-span-3")}>
+            <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+              <H id={`cat-${g.id}`} className="text-h3 text-fg">
+                {g.label}
+              </H>
+              {!only && g.ready.length > 0 && (
+                <Link href={`/tools/${g.id}`} className="inline-flex items-center gap-1 rounded-sm text-meta font-semibold text-fg-2 hover:text-fg">
+                  View all <ArrowRight size={14} aria-hidden="true" />
                   <span className="sr-only">{g.label} tools</span>
                 </Link>
               )}
             </div>
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {g.tools.map((t) =>
-                t.status === "available" ? (
+            {g.ready.length > 0 ? (
+              <ul className={cn("mt-1", only && "grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3")}>
+                {g.ready.map((t) => (
                   <li key={t.slug}>
-                    <Link
-                      href={`/${t.slug}`}
-                      className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[14px] font-medium text-fg transition-colors hover:border-fg hover:bg-fg hover:text-white"
-                    >
-                      {t.title}
+                    <Link href={`/${t.slug}`} className="group -mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-[120ms] hover:bg-sunken">
+                      <FileIcon format={toolIconFormat(t)} size={24} />
+                      <span className="flex-1 text-sm font-semibold text-fg">{t.title}</span>
+                      <ArrowRight size={14} className="text-fg-3 opacity-0 transition-opacity duration-[120ms] group-hover:opacity-100" aria-hidden="true" />
                     </Link>
                   </li>
-                ) : (
-                  <li key={t.slug}>
-                    <span className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3.5 text-[14px] text-fg-3" aria-disabled="true">
-                      {t.title}
-                      <span className="rounded-full bg-sunken px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-fg-2">Soon</span>
-                    </span>
-                  </li>
-                ),
-              )}
-            </ul>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-fg-2">Not available yet.</p>
+            )}
+            {g.planned.length > 0 && (
+              <p className="mt-3 text-meta text-fg-3">
+                <span className="font-semibold">Planned:</span> {g.planned.map((t) => t.title).join(", ")}
+              </p>
+            )}
           </section>
         ))}
       </div>

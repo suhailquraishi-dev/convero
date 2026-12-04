@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight } from "lucide-react";
-import { Eyebrow, Hero } from "@/components/Hero";
-import { Footer } from "@/components/Footer";
-import { Faq } from "@/components/Sections";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { PageIntro, PageShell } from "@/components/Hero";
+import { Faq, SectionHeading } from "@/components/Sections";
+import { ToolGrid } from "@/components/ToolGrid";
+import { FileIcon } from "@/components/FileIcon";
 import { Workspace } from "@/components/workspace/Workspace";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { AVAILABLE_TOOLS, getTool, Tool } from "@/lib/registry";
@@ -67,50 +65,42 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
   };
 
   return (
-    <>
-      <Hero
-        eyebrow={
-          <nav aria-label="Breadcrumb">
-            <Eyebrow>
-              <Link href="/tools" className="hover:underline">
-                Tools
-              </Link>
-              <span aria-hidden="true">/</span>
-              <Link href={`/tools/${category.id}`} className="hover:underline">
-                {category.label}
-              </Link>
-            </Eyebrow>
-          </nav>
-        }
+    <PageShell>
+      <PageIntro
+        crumbs={[
+          { href: "/tools", label: "Tools" },
+          { href: `/tools/${category.id}`, label: category.label },
+        ]}
         title={tool.title}
-        subtitle={tool.description}
-      >
-        <Workspace tool={tool} />
-      </Hero>
-      <main id="main" className="mx-auto w-full max-w-[1200px] space-y-16 px-4 pb-20 pt-6 md:px-8">
-        <div className="grid gap-4 lg:grid-cols-3">
-          <section aria-labelledby="howto" className="rounded-panel border border-line bg-surface p-6 shadow-card lg:col-span-2">
-            <h2 id="howto" className="text-[22px] font-medium leading-[1.3] tracking-[-0.01em]">
-              How to use {tool.title}
-            </h2>
-            <ol className="mt-5 space-y-4">
+        description={tool.description}
+      />
+      <div className="container-page">
+        <div className="max-w-[1040px]">
+          <Workspace tool={tool} />
+        </div>
+      </div>
+      <div className="container-page space-y-16 py-16 md:space-y-20 md:py-20">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-12">
+          <section aria-labelledby="howto">
+            <SectionHeading id="howto" title={`How to use ${tool.title}`} />
+            <ol className="space-y-4">
               {steps(tool).map((s, i) => (
                 <li key={i} className="flex gap-4">
-                  <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-[14px] font-medium">{i + 1}</span>
-                  <p className="pt-1 text-[15px] leading-6 text-fg-2">{s}</p>
+                  <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sm font-semibold text-white">{i + 1}</span>
+                  <p className="pt-1 text-body text-fg-2">{s}</p>
                 </li>
               ))}
             </ol>
           </section>
-          <section aria-labelledby="formats" className="rounded-panel border border-line bg-surface p-6 shadow-card">
-            <h2 id="formats" className="text-[22px] font-medium leading-[1.3] tracking-[-0.01em]">
-              Formats
-            </h2>
-            <dl className="mt-5 space-y-3">
+          <section aria-labelledby="formats">
+            <SectionHeading id="formats" title="Formats" />
+            <dl className="divide-y divide-line border-y border-line">
               {formats.slice(0, 6).map((f) => (
-                <div key={f} className="flex items-baseline gap-3">
-                  <dt className="w-14 shrink-0 text-[14px] font-semibold">{FORMATS[f].label}</dt>
-                  <dd className="text-[14px] text-fg-2">{FORMATS[f].name}</dd>
+                <div key={f} className="flex items-center gap-3 py-3">
+                  <dt className="flex w-20 shrink-0 items-center gap-2 text-sm font-semibold">
+                    <FileIcon format={f} size={24} /> {FORMATS[f].label}
+                  </dt>
+                  <dd className="text-sm text-fg-2">{FORMATS[f].name}</dd>
                 </div>
               ))}
             </dl>
@@ -119,29 +109,14 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
 
         {related.length > 0 && (
           <section aria-labelledby="related">
-            <h2 id="related" className="mb-5 text-[22px] font-medium leading-[1.3] tracking-[-0.01em]">
-              Related tools
-            </h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {related.map((t) => (
-                <li key={t.slug}>
-                  <Link href={`/${t.slug}`} className="group flex h-full items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-sunken">
-                      <CategoryIcon category={t.category} />
-                    </span>
-                    <span className="flex-1 text-[15px] font-medium">{t.title}</span>
-                    <ArrowRight size={16} className="text-fg-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <SectionHeading id="related" title="Related tools" />
+            <ToolGrid tools={related} />
           </section>
         )}
 
         <Faq items={faq(tool)} title={`${tool.title} questions`} />
-      </main>
-      <Footer />
+      </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-    </>
+    </PageShell>
   );
 }

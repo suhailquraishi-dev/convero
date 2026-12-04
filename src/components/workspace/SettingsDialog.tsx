@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { defaultSettings, Settings, Tool } from "@/lib/registry";
 import { SettingsFields } from "./SettingsFields";
+import { Button } from "../ui/button";
 
 /** Accessible modal on desktop, bottom sheet on mobile. */
 export function SettingsDialog({
@@ -65,41 +66,39 @@ export function SettingsDialog({
         aria-labelledby="settings-title"
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-panel bg-surface shadow-pop animate-sheet-in sm:rounded-panel"
+        className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-xl bg-surface shadow-pop animate-sheet-in sm:rounded-xl"
       >
         <div className="flex items-start gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <h2 id="settings-title" className="text-[18px] font-semibold leading-7">
+            <h2 id="settings-title" className="text-h3">
               {tool.title} options
             </h2>
-            <p className="truncate text-[13px] text-fg-3" title={fileName}>
+            <p className="truncate text-meta text-fg-3" title={fileName}>
               {fileName}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full text-fg-2 hover:bg-sunken" aria-label="Close options">
+          <button type="button" onClick={onClose} className="-mr-2 grid size-11 place-items-center rounded-btn text-fg-2 hover:bg-sunken" aria-label="Close options">
             <X size={18} />
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-5 sm:px-6">
           <SettingsFields defs={tool.settings} values={values} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />
           {sameToolCount > 1 && (
-            <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-control bg-sunken px-3 text-[14px]">
-              <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} className="size-5 accent-[var(--color-accent)]" />
+            <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-sunken px-3 text-sm">
+              <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />
               Apply to all {sameToolCount} files using {tool.title}
             </label>
           )}
         </div>
         <div className="flex items-center gap-3 border-t border-line px-5 py-4 sm:px-6">
-          <button type="button" onClick={() => setValues({ ...defaultSettings(tool), ...(tool.preset ?? {}) })} className="h-11 rounded-full px-4 text-[14px] font-medium text-fg-2 hover:bg-sunken">
+          <Button variant="ghost" onClick={() => setValues({ ...defaultSettings(tool), ...(tool.preset ?? {}) })}>
             Reset
-          </button>
+          </Button>
           <div className="flex-1" />
-          <button type="button" onClick={onClose} className="h-11 rounded-full border border-line px-5 text-[14px] font-medium hover:bg-sunken">
-            Cancel
-          </button>
-          <button type="button" onClick={() => onApply(values, applyAll)} className="h-11 rounded-full bg-fg px-5 text-[14px] font-medium text-white hover:bg-ink-3">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => onApply(values, applyAll)}>
             Save options
-          </button>
+          </Button>
         </div>
       </div>
     </div>
