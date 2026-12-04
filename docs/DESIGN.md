@@ -22,3 +22,18 @@ Type scale: hero 34/44/56 px at 1.1, H2 28 to 32 px, H3 18 px, body 16/24, label
 
 Buttons: primary is black pill with white text on light surfaces; secondary is outlined pill; tertiary is text with a hover fill.
 Icons: Lucide, stroke 1.75.
+
+## Brand
+
+The logo kit lives in `public/brand/`:
+
+| File | Use |
+| --- | --- |
+| `logo-horizontal-reversed.svg` | Dark surfaces: site header and footer (`<Logo />`, the default) |
+| `logo-horizontal-primary.svg` | Light surfaces (`<Logo tone="dark" />`), Open Graph image |
+| `logo-horizontal-black.svg`, `logo-horizontal-white.svg` | Single-colour uses |
+| `social-avatar.svg` | Source of the 180 px app icon (`src/app/apple-icon.png`) |
+
+`src/app/icon.svg` (favicon) is the red icon from the primary lockup. `src/app/opengraph-image.png` is the primary lockup on white at 1200 by 630.
+
+Kit rules: Convero Red `#E60023` is for the icon only, never body text. Ink is `#111111`. Keep clear space of a quarter of the icon height on every side, and never show the horizontal lockup narrower than 120 px (it renders at 136 px in the header).

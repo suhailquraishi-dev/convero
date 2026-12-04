@@ -28,6 +28,15 @@ Source: `src/lib/registry.ts`. Every page, list, search result and dropdown is g
 `src/lib/engines/index.ts` exposes `runTool(tool, files, settings, ctx)` which returns `{ outputs: { blob, name, format }[], note? }`.
 `ctx` gives an `AbortSignal`, an `onProgress(fraction | null)` callback (null means indeterminate; percentages are never invented) and the detected formats.
 Engines are lazy loaded, so PDF and ZIP libraries are only downloaded when needed.
+
+### Image worker
+
+`engines/image.ts` sends each image job to `engines/image.worker.ts`, a module Web Worker that decodes with `createImageBitmap`, draws on an `OffscreenCanvas` and encodes with `convertToBlob`. The drawing pipeline itself is in `engines/image-core.ts` and is shared with the fallback.
+
+- One worker per job (the workspace runs at most two at once). Cancelling terminates the worker, so CPU work stops immediately.
+- SVG can't be loaded inside a worker, so it is rasterised on the main thread and sent over as a transferable `ImageBitmap`.
+- If the browser has no `OffscreenCanvas` 2D support, or the worker fails to load, the same pipeline runs on the main thread with a normal `<canvas>`.
+- Images to PDF also uses the worker to prepare each page image.
 Errors meant for users are thrown as `UserError`; anything else becomes a generic message from `describeError`.
 
 A future server engine should implement the same contract (upload, create job, poll status, download) so the workspace does not change.

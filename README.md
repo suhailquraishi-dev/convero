@@ -50,7 +50,8 @@ src/
     formats.ts          format ids, labels, extensions, categories
     registry.ts         every tool: inputs, output, engine, settings schema, status
     detect.ts           file type detection from file signatures
-    engines/            image (canvas), pdf (pdf-lib), pdfjs (render/text), audio (Web Audio + WAV), data, zip (JSZip)
+    engines/            image (Web Worker + OffscreenCanvas), pdf (pdf-lib), pdfjs (render/text), audio (Web Audio + WAV), data, zip (JSZip)
+public/brand/           logo kit (horizontal lockups, social avatar)
 docs/
   REGISTRY.md           how the conversion registry works
   DESIGN.md             design tokens and rules

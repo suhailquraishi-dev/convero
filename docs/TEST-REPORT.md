@@ -42,7 +42,17 @@ Date: 4 December 2026. Browser: Chromium (Playwright), against `next dev`. Fixtu
 - Animated GIF input keeps only the first frame (the result says so).
 - PDF to TXT reads the text layer only; scanned PDFs need OCR, which is not built.
 - AVIF input, and audio inside MP4/MOV, depend on the browser's decoders. Unsupported cases show a specific error.
-- Image work runs on the main thread. Very large images can briefly freeze the tab; moving the image engine into a Web Worker with OffscreenCanvas is the next performance step.
 - WAV is the only audio output. MP3 and other encoders, video, office documents and fonts are marked Soon.
 - Automated tests were run as a scripted Playwright session, not yet as a committed test suite. Adding Vitest unit tests for `detect.ts`, `data.ts` and page-range parsing, and a Playwright suite, is the next step.
 - Not yet tested on real Safari or Firefox, or on low-memory phones.
+
+## Image worker (added later the same day)
+
+| Check | Result |
+| --- | --- |
+| A worker is created for each image job | Pass: 2 jobs created 2 workers |
+| Output unchanged after the move | Pass: PNG to JPG and SVG to PNG gave byte-for-byte the same sizes as before |
+| 6000 by 4000 PNG (20 MB) to JPG | Done in about 0.8 s; output 2.9 MB |
+| Longest gap between frames while converting it | 50 ms with the worker, 83 ms with the worker disabled. Headless desktop Chromium already encodes off the main thread, so the gain shows most on slower phones and on target-size compression, which encodes many times |
+| Fallback with `OffscreenCanvas` removed | Pass: same output from the main thread |
+| Cancel during a target-size compression | Pass: status became Cancelled straight away |
