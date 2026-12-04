@@ -4,12 +4,12 @@ import { useId } from "react";
 import { isVisible, type SettingDef, type Settings } from "@/lib/registry";
 
 const control =
-  "h-11 w-full rounded-md border border-line bg-surface px-3 text-[15px] text-fg transition-colors hover:border-line-strong focus-visible:border-brand";
+  "h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-body text-fg transition-colors duration-[120ms] hover:border-fg/30 focus-visible:border-brand";
 
 export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[]; values: Settings; onChange: (key: string, value: Settings[string]) => void }) {
   const base = useId();
   const visible = defs.filter((d) => isVisible(d, values));
-  if (!visible.length) return <p className="text-[14px] text-fg-3">This tool has no options. It uses the best defaults.</p>;
+  if (!visible.length) return <p className="text-sm text-fg-3">This tool has no options. It uses the best defaults.</p>;
 
   return (
     <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
@@ -18,7 +18,7 @@ export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[];
         const hintId = d.hint ? `${id}-hint` : undefined;
         const v = values[d.key] ?? d.default;
         const label = (
-          <label htmlFor={id} className="mb-1.5 flex items-baseline justify-between text-[14px] font-medium text-fg">
+          <label htmlFor={id} className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-fg">
             <span>{d.label}</span>
             {d.type === "range" && (
               <span className="tabular text-fg-2">
@@ -29,7 +29,7 @@ export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[];
           </label>
         );
         const hint = d.hint && (
-          <p id={hintId} className="mt-1.5 text-[13px] leading-[18px] text-fg-3">
+          <p id={hintId} className="mt-1.5 text-meta text-fg-3">
             {d.hint}
           </p>
         );
@@ -38,7 +38,7 @@ export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[];
           case "toggle":
             return (
               <div key={d.key} className="sm:col-span-2">
-                <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-[14px] font-medium">
+                <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
                   <input id={id} type="checkbox" checked={Boolean(v)} onChange={(e) => onChange(d.key, e.target.checked)} className="size-5 accent-[var(--color-brand)]" aria-describedby={hintId} />
                   {d.label}
                 </label>
@@ -98,7 +98,7 @@ export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[];
                     className={`${control} tabular ${d.unit ? "pr-12" : ""}`}
                     aria-describedby={hintId}
                   />
-                  {d.unit && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-fg-3">{d.unit}</span>}
+                  {d.unit && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-meta text-fg-3">{d.unit}</span>}
                 </div>
                 {hint}
               </div>
@@ -117,7 +117,7 @@ export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[];
                 {label}
                 <div className="flex items-center gap-3">
                   <input id={id} type="color" value={String(v)} onChange={(e) => onChange(d.key, e.target.value)} className="h-11 w-14 cursor-pointer rounded-md border border-line bg-surface p-1" aria-describedby={hintId} />
-                  <span className="tabular text-[14px] text-fg-2">{String(v)}</span>
+                  <span className="tabular text-sm text-fg-2">{String(v)}</span>
                 </div>
                 {hint}
               </div>

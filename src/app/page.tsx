@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Lock } from "lucide-react";
 import { PageShell } from "@/components/Hero";
 import { Faq, HOME_FAQ, HowItWorks, Privacy, SectionHeading } from "@/components/Sections";
 import { RecentTools, ToolGrid } from "@/components/ToolGrid";
@@ -19,19 +18,18 @@ export default function Home() {
   return (
     <PageShell>
       <section aria-labelledby="home-title" className="border-b border-line bg-sunken">
-        <div className="container-page grid gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-12">
-          <div>
-            <h1 id="home-title" className="text-display-sm text-fg md:text-display">
+        <div className="container-page py-10 md:py-14">
+          <div className="flex flex-col gap-x-12 gap-y-4 lg:flex-row lg:items-end lg:justify-between">
+            <h1 id="home-title" className="max-w-[16ch] text-display-sm text-fg md:text-display">
               Convert files. Without complications.
             </h1>
-            <p className="mt-4 max-w-[46ch] text-body text-fg-2 md:text-[1.0625rem] md:leading-7">
-              Convert, compress and edit images, PDFs, audio and data files in one place. {AVAILABLE_TOOLS.length} tools, no sign-up.
-            </p>
-            <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-fg">
-              <Lock size={16} className="text-brand" aria-hidden="true" /> Processed on your device. Nothing is uploaded.
-            </p>
+            <div className="lg:max-w-[44ch] lg:pb-1.5">
+              <p className="text-body text-fg-2 md:text-[1.0625rem] md:leading-7">
+                Convert, compress and edit images, PDFs, audio and data files in one place. {AVAILABLE_TOOLS.length} tools, no sign-up.
+              </p>
+            </div>
           </div>
-          <div id="converter">
+          <div id="converter" className="mt-8 min-w-0 md:mt-10">
             <Workspace />
           </div>
         </div>

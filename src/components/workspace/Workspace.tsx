@@ -28,7 +28,9 @@ import { describeError, runTool } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
-import { Button } from "../ui/button";
+import { Button, buttonClass } from "../ui/button";
+import { useToast } from "../ui/toast";
+import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
 import { SettingsFields } from "./SettingsFields";
 import type { CombineJob, Item, ResultFile } from "./types";
@@ -86,6 +88,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
   const [toolSettings, setToolSettings] = useState<Settings>(() => initialSettings(tool));
   const [dialogFor, setDialogFor] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const toast = useToast();
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -373,6 +376,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
   const downloadOne = (r: ResultFile) => {
     downloadBlob(r.blob, r.name);
     markDownloaded([r.id]);
+    toast(`Downloaded ${r.name}`);
   };
 
   const allResults = useMemo(() => [...items.flatMap((i) => i.results), ...(combine?.results ?? [])], [items, combine]);
@@ -385,6 +389,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
       const blob = await buildZip(allResults.map((r) => ({ name: r.name, blob: r.blob })), 1);
       downloadBlob(blob, `convero-${new Date().toISOString().slice(0, 10)}.zip`);
       markDownloaded(allResults.map((r) => r.id));
+      toast(`Downloaded ${allResults.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));
     } finally {
@@ -420,6 +425,8 @@ export function Workspace({ tool }: { tool?: Tool }) {
   /* -------------------------------- render -------------------------------- */
 
   const readyCount = items.filter(runnable).length;
+  // Once there is something to download and nothing left to run, Download becomes the primary action.
+  const downloadFirst = allResults.length > 0 && readyCount === 0 && !busy && combine?.status !== "converting";
   const dialogItem = items.find((i) => i.id === dialogFor);
   const dialogTool = dialogItem?.toolSlug ? getTool(dialogItem.toolSlug) : undefined;
 
@@ -497,27 +504,28 @@ export function Workspace({ tool }: { tool?: Tool }) {
       ) : (
         <div>
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
-            <h2 className="mr-auto text-[15px] font-semibold">
+            <h2 className="tabular mr-auto text-body font-semibold">
               {items.length} file{items.length === 1 ? "" : "s"}
+              <span className="ml-2 text-sm font-normal text-fg-3">{formatBytes(items.reduce((n, i) => n + i.file.size, 0))}</span>
             </h2>
             {universal && <BulkTarget items={items} onPick={(map) => setItems((list) => list.map((it) => (map.has(it.id) ? { ...it, toolSlug: map.get(it.id)!.slug, settings: initialSettings(map.get(it.id)), status: it.status === "completed" ? "ready" : it.status } : it)))} />}
-            <button type="button" onClick={() => inputRef.current?.click()} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[14px] font-medium hover:bg-sunken">
+            <Button onClick={() => inputRef.current?.click()}>
               <Plus size={16} aria-hidden="true" /> Add files
-            </button>
-            <button type="button" onClick={clearAll} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-fg-2 hover:bg-sunken">
-              <Trash2 size={16} aria-hidden="true" /> Clear
-            </button>
+            </Button>
+            <Button variant="ghost" onClick={clearAll}>
+              Clear all
+            </Button>
           </div>
 
           {(notice || offline) && (
             <div className="space-y-2 px-4 pt-3 sm:px-5">
               {offline && (
-                <p className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-[13px] text-fg-2">
+                <p className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-meta text-fg-2">
                   <WifiOff size={15} aria-hidden="true" /> You are offline. Tools that run in your browser keep working.
                 </p>
               )}
               {notice && (
-                <p role="status" className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">
+                <p role="status" className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2 text-meta text-warn">
                   <CircleAlert size={15} aria-hidden="true" /> {notice}
                   <button type="button" className="ml-auto" onClick={() => setNotice(null)} aria-label="Dismiss">
                     <X size={14} />
@@ -558,10 +566,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <div className="border-t border-line px-4 py-5 sm:px-5">
               <div className="mb-4 flex items-center gap-2">
                 <SlidersHorizontal size={16} className="text-fg-2" aria-hidden="true" />
-                <h3 className="text-[15px] font-semibold">Options</h3>
-                <button type="button" onClick={() => setToolSettings(initialSettings(tool))} className="ml-auto rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-2 hover:bg-sunken">
+                <h3 className="text-body font-semibold">Options</h3>
+                <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setToolSettings(initialSettings(tool))}>
                   Reset
-                </button>
+                </Button>
               </div>
               <SettingsFields defs={tool.settings} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
             </div>
@@ -572,58 +580,43 @@ export function Workspace({ tool }: { tool?: Tool }) {
           <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
             {universal && combineOptions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] text-fg-3">Or combine all:</span>
+                <span className="text-meta text-fg-3">Or combine all:</span>
                 {combineOptions.map((t) => (
-                  <button
-                    key={t.slug}
-                    type="button"
-                    disabled={combine?.status === "converting"}
-                    onClick={() => runCombine(t, initialSettings(t))}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[14px] font-medium hover:bg-sunken disabled:opacity-50"
-                  >
+                  <Button key={t.slug} disabled={combine?.status === "converting"} onClick={() => runCombine(t, initialSettings(t))}>
                     {t.slug === "create-zip" ? <FileArchive size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
                     {t.action}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
               {allResults.length > 0 && (
-                <button
-                  type="button"
-                  onClick={downloadAll}
-                  disabled={zipping}
-                  className="inline-flex h-12 items-center gap-2 rounded-full border border-line px-5 text-[15px] font-medium hover:bg-sunken disabled:opacity-60"
-                >
-                  {zipping ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
+                <Button variant={downloadFirst ? "primary" : "secondary"} size="lg" onClick={downloadAll} loading={zipping}>
+                  {!zipping && <Download size={18} aria-hidden="true" />}
                   {allResults.length === 1 ? "Download" : `Download all (${allResults.length}) as ZIP`}
-                </button>
+                </Button>
               )}
               {tool?.mode === "combine" ? (
-                <button
-                  type="button"
+                <Button
+                  variant={downloadFirst ? "secondary" : "primary"}
+                  size="lg"
                   onClick={() => runCombine(tool, toolSettings)}
-                  disabled={combine?.status === "converting" || items.filter((i) => acceptsFormat(tool, i.format)).length < (tool.minFiles ?? 1)}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-fg px-6 text-[15px] font-medium text-white transition-colors hover:bg-ink-2 disabled:cursor-not-allowed disabled:opacity-40"
+                  loading={combine?.status === "converting"}
+                  disabled={items.filter((i) => acceptsFormat(tool, i.format)).length < (tool.minFiles ?? 1)}
                 >
-                  {combine?.status === "converting" && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
-                  {tool.title}
-                </button>
+                  {combine?.status === "completed" ? `${tool.action} again` : tool.title}
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  onClick={convertAll}
-                  disabled={readyCount === 0}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-fg px-6 text-[15px] font-medium text-white transition-colors hover:bg-ink-2 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {busy && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
-                  {readyCount > 1 ? `Convert ${readyCount} files` : readyCount === 1 ? "Convert" : busy ? "Converting" : "Convert"}
-                </button>
+                (readyCount > 0 || !downloadFirst) && (
+                  <Button variant={downloadFirst ? "secondary" : "primary"} size="lg" onClick={convertAll} disabled={readyCount === 0} loading={busy && readyCount === 0}>
+                    {readyCount > 1 ? `Convert ${readyCount} files` : busy && readyCount === 0 ? "Converting" : "Convert"}
+                  </Button>
+                )
               )}
             </div>
           </div>
           {tool?.mode === "combine" && tool.minFiles && items.length < tool.minFiles && (
-            <p className="px-5 pb-4 text-right text-[13px] text-fg-3">Add at least {tool.minFiles} files.</p>
+            <p className="px-5 pb-4 text-right text-meta text-fg-3">Add at least {tool.minFiles} files.</p>
           )}
         </div>
       )}
@@ -662,7 +655,7 @@ function BulkTarget({ items, onPick }: { items: Item[]; onPick: (map: Map<string
   return (
     <select
       aria-label="Set the same action for all files"
-      className="h-10 rounded-full border border-line bg-surface px-3 text-[14px] font-medium hover:bg-sunken"
+      className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm font-semibold hover:border-fg/30"
       value=""
       onChange={(e) => {
         const opt = options.find((o) => o.key === e.target.value);
@@ -672,7 +665,7 @@ function BulkTarget({ items, onPick }: { items: Item[]; onPick: (map: Map<string
         onPick(map);
       }}
     >
-      <option value="">Apply to all…</option>
+      <option value="">Set output for all</option>
       {options.map((o) => (
         <option key={o.key} value={o.key}>
           {o.label}
@@ -694,7 +687,7 @@ function StatusBadge({ item }: { item: Item }) {
     cancelled: { text: "Cancelled", cls: "bg-sunken text-fg-2", icon: <X size={13} /> },
   }[item.status];
   return (
-    <span className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium", map.cls)}>
+    <span className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-2 text-meta font-semibold", map.cls)}>
       {map.icon}
       {map.text}
     </span>
@@ -702,10 +695,12 @@ function StatusBadge({ item }: { item: Item }) {
 }
 
 function Thumb({ url, format, name }: { url?: string; format: string | null; name: string }) {
-  if (url)
+  // Fall back to the format icon when the browser can't decode the preview.
+  const [failed, setFailed] = useState(false);
+  if (url && !failed)
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={url} alt="" className="size-11 shrink-0 rounded-[10px] border border-line bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] object-cover" />
+      <img src={url} alt="" onError={() => setFailed(true)} className="size-11 shrink-0 rounded-md border border-line bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] object-cover" />
     );
   const ext = name.includes(".") ? name.split(".").pop()! : "";
   return (
@@ -746,13 +741,11 @@ function FileRow({
 }) {
   const fmt = item.format ? FORMATS[item.format] : undefined;
   const candidates = universal ? toolsForInput(item.format) : [];
-  const converts = candidates.filter((t) => t.kind === "convert");
-  const edits = candidates.filter((t) => t.kind === "edit");
   const t = item.toolSlug ? getTool(item.toolSlug) : undefined;
   const active = item.status === "converting" || item.status === "queued";
 
   return (
-    <li className="px-4 py-3 sm:px-5">
+    <li className="px-4 py-3 animate-row-in sm:px-5">
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         {orderable && (
           <div className="flex flex-col">
@@ -766,46 +759,19 @@ function FileRow({
         )}
         <Thumb url={item.previewUrl} format={item.format} name={item.file.name} />
         <div className="min-w-0 flex-1 basis-40">
-          <p className="truncate text-[14px] font-medium" title={item.file.name}>
+          <p className="truncate text-sm font-semibold" title={item.file.name}>
             {item.file.name}
           </p>
-          <p className="tabular text-[13px] text-fg-3">
+          <p className="tabular text-meta text-fg-3">
             {fmt?.label ?? "Unknown"} · {formatBytes(item.file.size)}
             {item.mismatch && <span className="text-warn"> · extension doesn&apos;t match contents</span>}
           </p>
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          {universal && candidates.length > 0 && (
-            <select
-              aria-label={`Action for ${item.file.name}`}
-              value={item.toolSlug ?? ""}
-              disabled={active}
-              onChange={(e) => onTool(e.target.value)}
-              className="h-10 min-w-0 flex-1 rounded-full border border-line bg-surface pl-3 pr-2 text-[14px] font-medium hover:border-line-strong sm:w-48 sm:flex-none"
-            >
-              {converts.length > 0 && (
-                <optgroup label="Convert to">
-                  {converts.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      {c.action}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {edits.length > 0 && (
-                <optgroup label="Edit">
-                  {edits.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      {c.action}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          )}
+          {universal && candidates.length > 0 && <FormatPicker options={candidates} value={item.toolSlug ?? null} onChange={onTool} disabled={active} fileName={item.file.name} />}
           {universal && t && t.settings.length > 0 && (
-            <button type="button" onClick={onSettings} disabled={active} className="grid size-10 shrink-0 place-items-center rounded-full border border-line text-fg-2 hover:bg-sunken disabled:opacity-40" aria-label={`Options for ${item.file.name}`}>
+            <button type="button" onClick={onSettings} disabled={active} className={buttonClass({ variant: "secondary", size: "icon", className: "size-10 text-fg-2" })} aria-label={`Options for ${item.file.name}`}>
               <SlidersHorizontal size={16} />
             </button>
           )}
@@ -814,7 +780,7 @@ function FileRow({
             <button
               type="button"
               onClick={onConvert}
-              className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken"
+              className={buttonClass({ variant: "ghost", size: "icon" })}
               aria-label={item.status === "ready" ? `Convert ${item.file.name}` : `Convert ${item.file.name} again`}
               title={item.status === "ready" ? "Convert this file" : "Convert again"}
             >
@@ -822,11 +788,11 @@ function FileRow({
             </button>
           )}
           {active ? (
-            <button type="button" onClick={onCancel} className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken" aria-label={`Cancel ${item.file.name}`} title="Cancel">
+            <button type="button" onClick={onCancel} className={buttonClass({ variant: "ghost", size: "icon" })} aria-label={`Cancel ${item.file.name}`} title="Cancel">
               <X size={16} />
             </button>
           ) : (
-            <button type="button" onClick={onRemove} className="grid size-10 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-sunken" aria-label={`Remove ${item.file.name}`} title="Remove">
+            <button type="button" onClick={onRemove} className={buttonClass({ variant: "ghost", size: "icon" })} aria-label={`Remove ${item.file.name}`} title="Remove">
               <Trash2 size={16} />
             </button>
           )}
@@ -844,7 +810,7 @@ function FileRow({
       )}
 
       {(item.status === "failed" || item.status === "unsupported") && item.error && (
-        <p className="mt-2 flex items-start gap-2 text-[13px] leading-5 text-danger" role={item.status === "failed" ? "alert" : undefined}>
+        <p className="mt-2 flex flex-wrap items-start gap-x-2 gap-y-1 text-meta text-danger sm:ml-14" role={item.status === "failed" ? "alert" : undefined}>
           <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             {item.error}
@@ -857,6 +823,11 @@ function FileRow({
               </>
             )}
           </span>
+          {item.status === "failed" && t && (
+            <button type="button" onClick={onConvert} className="rounded-sm font-semibold text-fg underline underline-offset-2 hover:text-brand">
+              Try again
+            </button>
+          )}
         </p>
       )}
 
@@ -878,9 +849,9 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? results : results.slice(0, 6);
   return (
-    <div className="mt-3 rounded-lg border border-line bg-sunken/50 p-2 sm:ml-14">
+    <div className="mt-3 rounded-lg border border-line bg-sunken p-2 sm:ml-14">
       {note && (
-        <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-[13px] leading-5 text-fg-2">
+        <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-meta text-fg-2">
           <CircleAlert size={15} className="mt-0.5 shrink-0 text-fg-3" aria-hidden="true" />
           {note}
         </p>
@@ -891,22 +862,22 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
             { label: "Before", url: inputPreview },
             { label: "After", url: results[0].url },
           ].map((p) => (
-            <figure key={p.label} className="overflow-hidden rounded-[12px] border border-line bg-surface">
+            <figure key={p.label} className="overflow-hidden rounded-md border border-line bg-surface">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={`${p.label} conversion preview`} className="h-32 w-full bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:12px_12px] object-contain sm:h-40" />
-              <figcaption className="border-t border-line px-3 py-1.5 text-[12px] font-medium text-fg-2">{p.label}</figcaption>
+              <figcaption className="border-t border-line px-3 py-1.5 text-meta font-semibold text-fg-2">{p.label}</figcaption>
             </figure>
           ))}
         </div>
       )}
       <ul className="space-y-1">
         {visible.map((r) => (
-          <li key={r.id} className="flex items-center gap-3 rounded-[10px] bg-surface px-3 py-2">
+          <li key={r.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-medium" title={r.name}>
+              <p className="truncate text-sm font-semibold" title={r.name}>
                 {r.name}
               </p>
-              <p className="tabular text-[13px] text-fg-3">
+              <p className="tabular text-meta text-fg-3">
                 {FORMATS[r.format]?.label ?? r.format.toUpperCase()} · {single ? `${formatBytes(inputSize)} → ` : ""}
                 {formatBytes(r.blob.size)}
                 {single && (
@@ -917,16 +888,16 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
                 )}
               </p>
             </div>
-            <button type="button" onClick={() => onDownload(r)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] font-medium text-white hover:bg-ink-2">
+            <Button variant={single && !r.downloaded ? "primary" : "secondary"} onClick={() => onDownload(r)} className="max-sm:w-10 max-sm:px-0">
               <Download size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">{r.downloaded ? "Again" : "Download"}</span>
+              <span className="hidden sm:inline">{r.downloaded ? "Download again" : "Download"}</span>
               <span className="sr-only sm:hidden">Download {r.name}</span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
       {results.length > 6 && (
-        <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-1 w-full rounded-[10px] py-2 text-[13px] font-medium text-fg-2 hover:bg-surface">
+        <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-1 h-10 w-full rounded-md text-meta font-semibold text-fg-2 hover:bg-surface">
           {showAll ? "Show fewer" : `Show all ${results.length} files`}
         </button>
       )}
@@ -943,19 +914,19 @@ function CombineCard({ job, onDownload, onCancel }: { job: CombineJob; onDownloa
           <FileIcon format={t.output === "same" || t.output === "any" ? t.inputs[0] : t.output} size={34} />
         </span>
         <div className="flex-1">
-          <p className="text-[14px] font-medium">{t.title}</p>
-          <p className="text-[13px] text-fg-3">
+          <p className="text-sm font-semibold">{t.title}</p>
+          <p className="tabular text-meta text-fg-3">
             {job.status === "converting" ? (job.progress != null ? `Working… ${Math.round(job.progress * 100)}%` : "Working…") : job.status === "completed" ? "Finished" : job.status === "cancelled" ? "Cancelled" : "Failed"}
           </p>
         </div>
         {job.status === "converting" && (
-          <button type="button" onClick={onCancel} className="h-10 rounded-full px-4 text-[14px] font-medium text-fg-2 hover:bg-sunken">
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
       {job.status === "failed" && job.error && (
-        <p className="mt-2 flex items-start gap-2 text-[13px] text-danger" role="alert">
+        <p className="mt-2 flex items-start gap-2 text-meta text-danger" role="alert">
           <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           {job.error}
         </p>

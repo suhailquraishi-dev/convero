@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getRecent } from "@/lib/recent";
-import { getTool, Tool } from "@/lib/registry";
+import { getTool, Tool, toolIconFormat } from "@/lib/registry";
 import { FileIcon } from "./FileIcon";
-import { toolIconFormat } from "./ToolDirectory";
 import { SectionHeading } from "./Sections";
 
 /** Compact tool cards: icon, name and one line of description. */

@@ -4,15 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { CATEGORIES, Category } from "@/lib/formats";
-import { TOOLS, Tool } from "@/lib/registry";
+import { TOOLS, toolIconFormat } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
 import { searchTools } from "./CommandPalette";
-
-/** Icon format for a tool: the output when it has one, else the first input. */
-export function toolIconFormat(t: Tool) {
-  return t.output === "same" || t.output === "any" ? (t.inputs[0] === "any" ? "zip" : t.inputs[0]) : t.output;
-}
 
 /** All tools grouped by category as compact, scannable lists. Planned tools sit in one quiet line per group. */
 export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; headingLevel?: 2 | 3 }) {

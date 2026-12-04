@@ -4,30 +4,109 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from "next/navigation";
 import { Clock, CornerDownLeft, Search } from "lucide-react";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
-import { AVAILABLE_TOOLS, getTool, Tool } from "@/lib/registry";
+import { AVAILABLE_TOOLS, getTool, Tool, toolIconFormat } from "@/lib/registry";
 import { getRecent } from "@/lib/recent";
 import { cn } from "@/lib/utils";
-import { CategoryIcon } from "./CategoryIcon";
+import { FileIcon } from "./FileIcon";
 
 const PaletteContext = createContext<{ open: () => void }>({ open: () => {} });
 export const useCommandPalette = () => useContext(PaletteContext);
 
+/** Words people use for the same thing. Each maps to terms found in tool data. */
+const SYNONYMS: Record<string, string> = {
+  jpeg: "jpg",
+  tif: "tiff",
+  photo: "image",
+  photos: "image",
+  picture: "image",
+  pictures: "image",
+  pic: "image",
+  img: "image",
+  shrink: "compress",
+  smaller: "compress",
+  reduce: "compress",
+  optimise: "compress",
+  optimize: "compress",
+  minify: "compress",
+  join: "merge",
+  combine: "merge",
+  scale: "resize",
+  enlarge: "resize",
+  dimensions: "resize",
+  cut: "trim",
+  clip: "trim",
+  sound: "audio",
+  music: "audio",
+  song: "audio",
+  unzip: "extract zip",
+  decompress: "extract zip",
+  archive: "zip",
+  beautify: "format",
+  prettify: "format",
+  pretty: "format",
+  turn: "rotate",
+  spreadsheet: "csv",
+  exif: "metadata",
+};
+const STOP = new Set(["to", "into", "in", "as", "from", "convert", "converter", "file", "files", "online", "free", "a", "the", "my", "for"]);
+
+function normalise(term: string) {
+  const t = term.replace(/^\./, "");
+  return SYNONYMS[t] ?? t;
+}
+
+/**
+ * Search tools by name, extension, format name, action or category. Understands
+ * pairs like "png to jpg" or "jpeg webp" (input then output), and common synonyms.
+ */
 export function searchTools(query: string, list: Tool[] = AVAILABLE_TOOLS) {
   const q = query.trim().toLowerCase();
   if (!q) return list;
-  const terms = q.split(/\s+/);
+  const raw = q.split(/[\s,]+/).filter(Boolean);
+  const pairIdx = raw.findIndex((w) => w === "to" || w === "into");
+  const terms = raw.filter((w) => !STOP.has(w)).flatMap((w) => normalise(w).split(" "));
+  if (!terms.length) return list;
+  const isFormat = (w: string) => !!FORMATS[w];
+  // Explicit "x to y", or two bare formats in a row.
+  let pair: [string, string] | null = null;
+  if (pairIdx > 0 && raw[pairIdx + 1]) pair = [normalise(raw[pairIdx - 1]), normalise(raw[pairIdx + 1])];
+  else if (terms.length === 2 && isFormat(terms[0]) && isFormat(terms[1])) pair = [terms[0], terms[1]];
+
   return list
     .map((t) => {
-      const hay = [t.title, t.slug.replace(/-/g, " "), t.category, ...t.inputs.flatMap((f) => [FORMATS[f]?.label, ...(FORMATS[f]?.extensions ?? [])]), FORMATS[t.output]?.label]
+      const words = [
+        t.title,
+        t.action,
+        t.slug.replace(/-/g, " "),
+        t.category,
+        CATEGORIES.find((c) => c.id === t.category)?.label,
+        t.description,
+        ...t.inputs.flatMap((f) => [f, FORMATS[f]?.label, FORMATS[f]?.name, ...(FORMATS[f]?.extensions ?? [])]),
+        t.output,
+        FORMATS[t.output]?.label,
+        FORMATS[t.output]?.name,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
-      if (!terms.every((term) => hay.includes(term))) return null;
-      const score = t.title.toLowerCase().startsWith(q) ? 0 : t.title.toLowerCase().includes(q) ? 1 : 2;
+      let score = 0;
+      if (pair) {
+        const [from, to] = pair;
+        const fromOk = t.inputs.includes(from) || t.inputs.includes("any");
+        const toOk = t.output === to || (t.output === "same" && from === to);
+        if (fromOk && toOk) score += 100;
+        else if (fromOk || toOk) score += 10;
+        else return null;
+      } else if (!terms.every((term) => words.includes(term))) return null;
+      const title = t.title.toLowerCase();
+      if (title === q) score += 60;
+      if (title.startsWith(terms[0])) score += 20;
+      if (terms.every((term) => title.includes(term))) score += 15;
+      if (t.inputs.includes(terms[0])) score += 5;
       return { t, score };
     })
     .filter((x): x is { t: Tool; score: number } => !!x)
-    .sort((a, b) => a.score - b.score)
+    .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }
 
@@ -116,12 +195,12 @@ function Palette({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/50 px-4 pt-[12vh] backdrop-blur-sm animate-fade-in" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 px-4 pt-[12vh] animate-fade-in" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Search tools"
-        className="w-full max-w-xl overflow-hidden rounded-lg bg-surface shadow-pop animate-sheet-in"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-line bg-surface shadow-pop animate-pop-in"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -134,18 +213,18 @@ function Palette({ onClose }: { onClose: () => void }) {
               setQuery(e.target.value);
               setActive(0);
             }}
-            placeholder="Search tools, e.g. png to jpg, merge pdf"
-            className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-fg-3"
+            placeholder="Try “png to jpg”, “shrink photo” or “merge pdf”"
+            className="h-14 flex-1 bg-transparent text-body outline-none placeholder:text-fg-3"
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-results"
             aria-activedescendant={results[active] ? `palette-${results[active].slug}` : undefined}
           />
-          <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[12px] text-fg-3">Esc</kbd>
+          <kbd className="rounded-sm border border-line px-1.5 py-0.5 font-sans text-meta text-fg-3">Esc</kbd>
         </div>
         <ul id="palette-results" ref={listRef} role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-          {!query.trim() && recent.length > 0 && <li className="px-3 pb-1 pt-2 text-[12px] font-medium uppercase tracking-wider text-fg-3" role="presentation">Recent and all tools</li>}
-          {results.length === 0 && <li className="px-3 py-8 text-center text-[14px] text-fg-3">No tools match &ldquo;{query}&rdquo;.</li>}
+          {!query.trim() && recent.length > 0 && <li className="px-3 pb-1 pt-2 text-meta font-semibold text-fg-3" role="presentation">Recent, then all tools</li>}
+          {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-3">No tools match &ldquo;{query}&rdquo;. Try a format such as PNG or PDF.</li>}
           {results.map((t, i) => (
             <li
               key={t.slug}
@@ -155,15 +234,14 @@ function Palette({ onClose }: { onClose: () => void }) {
               aria-selected={i === active}
               onMouseEnter={() => setActive(i)}
               onClick={() => go(t)}
-              className={cn("flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px]", i === active ? "bg-sunken" : "")}
+              className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm", i === active ? "bg-sunken" : "")}
             >
-              <span className="grid size-8 place-items-center rounded-lg bg-sunken text-fg-2">
-                {recent.includes(t) && !query ? <Clock size={16} aria-hidden="true" /> : <CategoryIcon category={t.category} size={16} />}
-              </span>
-              <span className="flex-1">
-                <span className="font-medium text-fg">{t.title}</span>
+              <FileIcon format={toolIconFormat(t)} size={28} />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold text-fg">{t.title}</span>
                 <span className="ml-2 text-fg-3">{CATEGORIES.find((c) => c.id === t.category)?.label}</span>
               </span>
+              {recent.includes(t) && !query && <Clock size={14} className="text-fg-3" aria-label="Recent" />}
               {i === active && <CornerDownLeft size={14} className="text-fg-3" aria-hidden="true" />}
             </li>
           ))}
