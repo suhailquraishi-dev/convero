@@ -14,12 +14,12 @@ import { HERO_SCENES, Scene, validScenes } from "./scenes";
  *   T+1000   it passes through the engine gate (1200 ms): left of the gate it is the
  *            original, right of it the result, so the change happens in front of you
  *   T+2200   the result settles on the right (600 ms); a check confirms it (T+2900)
- *   END-400  hold ends; the scene fades while the next file appears
- * A scene lasts 6.6 to 7.3 s; four scenes loop in about 27.6 s.
+ *   END-400  after a 1.5 s hold the scene fades while the next file appears
+ * A convert scene lasts 6.0 s; the four homepage scenes loop in 24 s.
  */
 const T_START: Record<Scene["kind"], number> = { convert: 1300, merge: 1800, trim: 2000, restructure: 1300 };
 const TRAVEL = 2800;
-const HOLD = 2100;
+const HOLD = 1500;
 const FADE = 400;
 const FIRST_SHIFT = 600;
 

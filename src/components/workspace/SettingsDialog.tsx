@@ -78,7 +78,7 @@ export function SettingsDialog({
             </p>
           </div>
           <button type="button" onClick={onClose} className="-mr-2 grid size-11 place-items-center rounded-btn text-fg-2 hover:bg-sunken" aria-label="Close options">
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-5 sm:px-6">

@@ -31,13 +31,44 @@ export interface Scene {
 export const HERO_SCENES: Scene[] = [
   {
     id: "image",
-    tool: "png-to-webp",
+    tool: "png-to-jpg",
     kind: "convert",
-    title: "PNG to WebP",
+    title: "PNG to JPG",
     description: "Same image, new format",
     input: { format: "png" },
-    output: { format: "webp" },
+    output: { format: "jpg" },
   },
+  {
+    id: "audio",
+    tool: "mp3-to-wav",
+    kind: "convert",
+    title: "MP3 to WAV",
+    description: "Same sound, uncompressed",
+    input: { format: "mp3", content: "audio" },
+    output: { format: "wav", content: "audio" },
+  },
+  {
+    id: "pdf",
+    tool: "pdf-to-png",
+    kind: "convert",
+    title: "PDF to PNG",
+    description: "Each page becomes an image",
+    input: { format: "pdf" },
+    output: { format: "png", content: "page" },
+  },
+  {
+    id: "data",
+    tool: "csv-to-json",
+    kind: "restructure",
+    title: "CSV to JSON",
+    description: "Same data, new structure",
+    input: { format: "csv" },
+    output: { format: "json" },
+  },
+];
+
+/** Also supported by the component, for other pages or a longer loop. */
+export const EXTRA_SCENES: Scene[] = [
   {
     id: "merge",
     tool: "merge-pdf",
@@ -55,15 +86,6 @@ export const HERO_SCENES: Scene[] = [
     description: "Keep the part you need, saved as WAV",
     input: { format: "mp3", content: "audio" },
     output: { format: "wav", content: "audio-trimmed" },
-  },
-  {
-    id: "data",
-    tool: "csv-to-json",
-    kind: "restructure",
-    title: "CSV to JSON",
-    description: "Same data, new structure",
-    input: { format: "csv" },
-    output: { format: "json" },
   },
 ];
 

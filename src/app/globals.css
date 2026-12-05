@@ -7,8 +7,8 @@
  * Functional colours (success, warning, error, info) are separate from the brand.
  */
 @theme {
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
   /* Brand */
   --color-brand: #e60023;
@@ -48,6 +48,16 @@
   --color-info: #1d5fd1;
   --color-info-soft: #eef4fe;
 
+  /* Status on dark surfaces (toasts) */
+  --color-success-on-dark: #6fdc97;
+  --color-danger-on-dark: #ff9b8f;
+
+  /* Syntax colours for JSON and CSV previews */
+  --color-code-key: #1d4ed8;
+  --color-code-string: #0b7d56;
+  --color-code-number: #b45309;
+  --color-code-literal: #7c3aed;
+
   /* Radii */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -61,16 +71,34 @@
 
   /*
    * Type scale. Mobile sizes use the -sm variants up to the md breakpoint.
-   * Weights: 700 display, 600 headings, 600 controls, 400 body.
+   * Weights: 600 display and headings, 600 controls, 400 body.
+   * hero is the homepage H1 only; lead is the one line under a page title.
    */
+  --text-hero: 4.25rem;
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.04em;
+  --text-hero--font-weight: 600;
+  --text-hero-md: 3.25rem;
+  --text-hero-md--line-height: 1.04;
+  --text-hero-md--letter-spacing: -0.04em;
+  --text-hero-md--font-weight: 600;
+  --text-hero-sm: 2.5rem;
+  --text-hero-sm--line-height: 1.06;
+  --text-hero-sm--letter-spacing: -0.035em;
+  --text-hero-sm--font-weight: 600;
+
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.55;
+  --text-lead-sm: 1.0625rem;
+  --text-lead-sm--line-height: 1.55;
   --text-display: 3.25rem;
   --text-display--line-height: 1.06;
   --text-display--letter-spacing: -0.035em;
-  --text-display--font-weight: 700;
+  --text-display--font-weight: 600;
   --text-display-sm: 2.125rem;
   --text-display-sm--line-height: 1.12;
   --text-display-sm--letter-spacing: -0.03em;
-  --text-display-sm--font-weight: 700;
+  --text-display-sm--font-weight: 600;
 
   --text-h1: 2.375rem;
   --text-h1--line-height: 1.15;
@@ -90,6 +118,12 @@
   --text-h2-sm--letter-spacing: -0.015em;
   --text-h2-sm--font-weight: 600;
 
+  /* Component titles (uploader, dialogs). */
+  --text-title: 1.3125rem;
+  --text-title--line-height: 1.33;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+
   --text-h3: 1.125rem;
   --text-h3--line-height: 1.45;
   --text-h3--letter-spacing: -0.01em;
@@ -104,6 +138,8 @@
   --text-sm--line-height: 1.45;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.4;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.33;
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-pop-in: pop-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -192,6 +228,8 @@ body {
   --mid: calc((100cqh - var(--bar)) / 2);
 }
 .hz-slot {
+  /* Subtle depth: files sit just above the page. */
+  filter: drop-shadow(0 8px 12px rgb(17 17 17 / 0.07)) drop-shadow(0 1px 2px rgb(17 17 17 / 0.05));
   position: absolute;
   top: calc(var(--mid) - var(--fh) / 2);
   left: calc(18cqw - var(--fw) / 2);

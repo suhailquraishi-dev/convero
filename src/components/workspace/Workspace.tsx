@@ -13,6 +13,7 @@ import {
   FileArchive,
   FileText,
   LoaderCircle,
+  Lock,
   Plus,
   RefreshCw,
   SlidersHorizontal,
@@ -853,7 +854,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <Button variant="ghost" onClick={clearAll}>
               {allDone ? (
                 <>
-                  <RefreshCw size={15} aria-hidden="true" /> Convert another file
+                  <RefreshCw size={16} aria-hidden="true" /> Convert another file
                 </>
               ) : (
                 "Clear all"
@@ -865,7 +866,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <div className="space-y-2 px-4 pt-3 sm:px-5">
               {offline && (
                 <p className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-meta text-fg-2">
-                  <WifiOff size={15} aria-hidden="true" /> You are offline.
+                  <WifiOff size={16} aria-hidden="true" /> You are offline.
                   Tools that run in your browser keep working.
                 </p>
               )}
@@ -874,7 +875,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   role="status"
                   className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2 text-meta text-warn"
                 >
-                  <CircleAlert size={15} aria-hidden="true" /> {notice}
+                  <CircleAlert size={16} aria-hidden="true" /> {notice}
                   <button
                     type="button"
                     className="ml-auto"
@@ -1007,7 +1008,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   onClick={downloadAll}
                   loading={zipping}
                 >
-                  {!zipping && <Download size={18} aria-hidden="true" />}
+                  {!zipping && <Download size={20} aria-hidden="true" />}
                   {allResults.length === 1
                     ? "Download"
                     : `Download all (${allResults.length}) as ZIP`}
@@ -1154,13 +1155,13 @@ function StatusBadge({ item }: { item: Item }) {
     validating: {
       text: "Checking",
       cls: "bg-sunken text-fg-2",
-      icon: <LoaderCircle size={13} className="animate-spin" />,
+      icon: <LoaderCircle size={14} className="animate-spin" />,
     },
     ready: { text: "Ready", cls: "bg-sunken text-fg-2", icon: null },
     unsupported: {
       text: item.tooLarge ? "Too large" : "Not supported",
       cls: "bg-warn-soft text-warn",
-      icon: <Ban size={13} />,
+      icon: <Ban size={14} />,
     },
     queued: { text: "Queued", cls: "bg-sunken text-fg-2", icon: null },
     converting: {
@@ -1169,22 +1170,22 @@ function StatusBadge({ item }: { item: Item }) {
           ? `${Math.round(item.progress * 100)}%`
           : "Converting",
       cls: "bg-brand-subtle text-fg",
-      icon: <LoaderCircle size={13} className="animate-spin text-brand" />,
+      icon: <LoaderCircle size={14} className="animate-spin text-brand" />,
     },
     completed: {
       text: "Done",
       cls: "bg-success-soft text-success",
-      icon: <CircleCheck size={13} />,
+      icon: <CircleCheck size={14} />,
     },
     failed: {
       text: "Failed",
       cls: "bg-danger-soft text-danger",
-      icon: <CircleAlert size={13} />,
+      icon: <CircleAlert size={14} />,
     },
     cancelled: {
       text: "Cancelled",
       cls: "bg-sunken text-fg-2",
-      icon: <X size={13} />,
+      icon: <X size={14} />,
     },
   }[item.status];
   return (
@@ -1422,7 +1423,7 @@ function FileRow({
             role={item.status === "failed" ? "alert" : undefined}
           >
             <CircleAlert
-              size={15}
+              size={16}
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
@@ -1525,7 +1526,7 @@ function ResultList({
       {note && (
         <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-meta text-fg-2">
           <CircleAlert
-            size={15}
+            size={16}
             className="mt-0.5 shrink-0 text-fg-3"
             aria-hidden="true"
           />
@@ -1699,7 +1700,7 @@ function CombineCard({
           role="alert"
         >
           <CircleAlert
-            size={15}
+            size={16}
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
@@ -1841,7 +1842,7 @@ function DropTarget({
         {dragging === "invalid" ? <Ban size={24} /> : <ArrowUp size={24} strokeWidth={2.25} />}
       </span>
       <div className="min-w-0 md:flex-1">
-        <h2 className="text-[1.3125rem] font-semibold leading-7 tracking-[-0.01em] text-fg" aria-live="polite">
+        <h2 className="text-title text-fg" aria-live="polite">
           {dragging === "valid"
             ? "Release to add your files"
             : dragging === "invalid"
@@ -1854,7 +1855,12 @@ function DropTarget({
               {tool.title} takes {tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files.
             </>
           ) : tool ? (
-            <FormatsDisclosure tool={tool} />
+            <>
+              <FormatsDisclosure tool={tool} />
+              <span className="mt-1 flex items-center justify-center gap-1.5 text-meta text-fg-3 md:justify-start">
+                <Lock size={14} aria-hidden="true" /> Files stay on your device
+              </span>
+            </>
           ) : (
             <>
               Images, PDFs, audio and more. <FormatsDisclosure />
@@ -1864,14 +1870,14 @@ function DropTarget({
       </div>
       <div className={cn("flex flex-col items-center gap-2.5", dragging && "invisible")}>
         <Button variant="primary" className="h-[52px] min-w-48 rounded-btn px-7 text-base" onClick={onPick} tabIndex={dragging ? -1 : undefined}>
-          <Upload size={18} aria-hidden="true" /> Choose files
+          <Upload size={20} aria-hidden="true" /> Choose files
         </Button>
         <p className="text-meta text-fg-3 [@media(pointer:coarse)]:hidden">
           Or paste files from your clipboard
           {pasteKey && (
             <>
               {" "}
-              <kbd className="rounded border border-line bg-surface px-1 py-px font-sans text-[12px] font-semibold text-fg-2">{pasteKey}</kbd>
+              <kbd className="rounded border border-line bg-surface px-1 py-px font-sans text-xs font-semibold text-fg-2">{pasteKey}</kbd>
             </>
           )}
         </p>

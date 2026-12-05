@@ -7,9 +7,31 @@ const control =
   "h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-body text-fg transition-colors duration-[120ms] hover:border-fg/30 focus-visible:border-brand";
 
 export function SettingsFields({ defs, values, onChange }: { defs: SettingDef[]; values: Settings; onChange: (key: string, value: Settings[string]) => void }) {
+  const all = defs.filter((d) => isVisible(d, values));
+  if (!all.length) return <p className="text-sm text-fg-3">This tool has no options. It uses the best defaults.</p>;
+  const basic = all.filter((d) => !d.advanced);
+  const more = all.filter((d) => d.advanced);
+  if (!more.length) return <Fields defs={basic} values={values} onChange={onChange} />;
+  // Advanced options open on their own when one of them is already in use.
+  const changed = defs.some((d) => d.advanced && values[d.key] !== undefined && values[d.key] !== d.default);
+  return (
+    <div className="space-y-4">
+      {basic.length > 0 && <Fields defs={basic} values={values} onChange={onChange} />}
+      <details open={changed || undefined} className="group rounded-md border border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold text-fg [&::-webkit-details-marker]:hidden">
+          More options
+          <span className="hidden truncate text-meta font-normal text-fg-3 group-open:hidden sm:inline">{more.map((d) => d.label).join(", ")}</span>
+        </summary>
+        <div className="border-t border-line p-3">
+          <Fields defs={more} values={values} onChange={onChange} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Fields({ defs: visible, values, onChange }: { defs: SettingDef[]; values: Settings; onChange: (key: string, value: Settings[string]) => void }) {
   const base = useId();
-  const visible = defs.filter((d) => isVisible(d, values));
-  if (!visible.length) return <p className="text-sm text-fg-3">This tool has no options. It uses the best defaults.</p>;
 
   return (
     <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">

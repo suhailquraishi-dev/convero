@@ -110,7 +110,7 @@ export function DevEditor({ tool, values, onChange }: { tool: Tool; values: Sett
             autoCapitalize="off"
             autoCorrect="off"
             placeholder={`Paste or type ${FORMATS[ext]?.label ?? ext.toUpperCase()} here`}
-            className="h-80 w-full resize-y p-4 font-mono text-[13px] leading-5 text-fg outline-none placeholder:text-fg-3 lg:h-96"
+            className="h-80 w-full resize-y p-4 font-mono text-meta leading-5 text-fg outline-none placeholder:text-fg-3 lg:h-96"
           />
         </div>
 
@@ -169,7 +169,7 @@ export function DevEditor({ tool, values, onChange }: { tool: Tool; values: Sett
           ) : ok ? (
             <>
               {out.note && <p className="border-b border-line px-4 py-2 text-meta text-fg-2">{out.note}</p>}
-              <pre className="tabular h-80 overflow-auto p-4 font-mono text-[13px] leading-5 text-fg lg:h-96" tabIndex={0} aria-label="Output">
+              <pre className="tabular h-80 overflow-auto p-4 font-mono text-meta leading-5 text-fg lg:h-96" tabIndex={0} aria-label="Output">
                 <code>{outExt === "json" ? highlight(out.text.slice(0, 200_000)) : out.text.slice(0, 200_000)}</code>
               </pre>
             </>

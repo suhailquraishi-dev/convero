@@ -239,7 +239,7 @@ function AudioTrim({ file, values, onChange }: { file: File; values: Settings; o
       <audio ref={audioRef} src={url} preload="auto" onEnded={() => setPlaying(false)} />
       <div className="flex items-center gap-3">
         <Button variant="secondary" size="icon" onClick={toggle} disabled={!peaks} aria-label={playing ? "Pause" : "Play selection"}>
-          {playing ? <Pause size={18} /> : <Play size={18} />}
+          {playing ? <Pause size={20} /> : <Play size={20} />}
         </Button>
         <div className="relative h-16 flex-1 overflow-hidden rounded-md border border-line bg-sunken">
           {peaks ? (

@@ -2,10 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, CornerDownLeft, Search } from "lucide-react";
+import { Clock, CornerDownLeft, Search, Star } from "lucide-react";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
-import { AVAILABLE_TOOLS, getTool, Tool, toolIconFormat } from "@/lib/registry";
+import { AVAILABLE_TOOLS, getTool, PLANNED_TOOLS, Tool, toolIconFormat } from "@/lib/registry";
 import { getRecent } from "@/lib/recent";
+import { getFavourites } from "@/lib/favourites";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
 
@@ -89,6 +90,30 @@ const SYNONYMS: Record<string, string> = {
   pretty: "format",
   spreadsheet: "csv",
   exif: "metadata",
+  screenshot: "png",
+  screenshots: "png",
+  transparent: "png",
+  transparency: "png",
+  vector: "svg",
+  logo: "svg",
+  icon: "ico",
+  favicon: "ico",
+  animated: "gif",
+  animation: "gif",
+  soundtrack: "audio",
+  lossless: "png|wav|flac",
+  uncompressed: "wav",
+  scan: "pdf",
+  scanned: "pdf",
+  document: "pdf",
+  documents: "pdf",
+  landscape: "rotate",
+  portrait: "rotate",
+  flipped: "flip",
+  data: "csv|json",
+  api: "json",
+  iphone: "mov|heic|jpg",
+  android: "mp4|jpg",
 };
 const STOP = new Set([
   "to", "into", "in", "as", "from", "convert", "converter", "converting", "change", "turn", "file", "files", "online", "free",
@@ -167,6 +192,13 @@ export function searchTools(query: string, list: Tool[] = AVAILABLE_TOOLS) {
     .map((x) => x.t);
 }
 
+/** What to say when nothing matches: name a planned tool plainly as not available, never as a result. */
+export function noMatch(query: string) {
+  const planned = searchTools(query, PLANNED_TOOLS)[0];
+  if (planned) return `${planned.title} is planned but not available yet. It needs an engine that can run in your browser without uploading files.`;
+  return `No tools match \u201c${query}\u201d. Try a format such as PNG or PDF, or an action such as merge.`;
+}
+
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const restore = useRef<HTMLElement | null>(null);
@@ -206,16 +238,24 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [recent] = useState(() => getRecent().map(getTool).filter((t): t is Tool => !!t && t.status === "available"));
+  const [favourites] = useState(() => getFavourites().map(getTool).filter((t): t is Tool => !!t && t.status === "available"));
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  const results = useMemo(() => {
-    if (!query.trim() && recent.length) {
-      const rest = AVAILABLE_TOOLS.filter((t) => !recent.includes(t));
-      return [...recent, ...rest];
-    }
-    return searchTools(query);
-  }, [query, recent]);
+  // With no query: favourites, then recently used, then everything else, each under a heading.
+  const sections = useMemo(() => {
+    if (query.trim()) return [{ label: "", tools: searchTools(query) }];
+    const fav = favourites;
+    const rec = recent.filter((t) => !fav.includes(t));
+    const rest = AVAILABLE_TOOLS.filter((t) => !fav.includes(t) && !rec.includes(t));
+    const list = [
+      { label: "Favourites", tools: fav },
+      { label: "Recently used", tools: rec },
+      { label: fav.length || rec.length ? "All tools" : "", tools: rest },
+    ];
+    return list.filter((x) => x.tools.length);
+  }, [query, recent, favourites]);
+  const results = useMemo(() => sections.flatMap((x) => x.tools), [sections]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -262,7 +302,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         onKeyDown={onKeyDown}
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search size={18} className="text-fg-3" aria-hidden="true" />
+          <Search size={20} className="text-fg-3" aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
@@ -280,28 +320,41 @@ function Palette({ onClose }: { onClose: () => void }) {
           <kbd className="rounded-sm border border-line px-1.5 py-0.5 font-sans text-meta text-fg-3">Esc</kbd>
         </div>
         <ul id="palette-results" ref={listRef} role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-          {!query.trim() && recent.length > 0 && <li className="px-3 pb-1 pt-2 text-meta font-semibold text-fg-3" role="presentation">Recent, then all tools</li>}
-          {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-3">No tools match &ldquo;{query}&rdquo;. Try a format such as PNG or PDF.</li>}
-          {results.map((t, i) => (
-            <li
-              key={t.slug}
-              id={`palette-${t.slug}`}
-              data-index={i}
-              role="option"
-              aria-selected={i === active}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => go(t)}
-              className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm", i === active ? "bg-sunken" : "")}
-            >
-              <FileIcon format={toolIconFormat(t)} size={28} />
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold text-fg">{t.title}</span>
-                <span className="ml-2 text-fg-3">{CATEGORIES.find((c) => c.id === t.category)?.label}</span>
-              </span>
-              {recent.includes(t) && !query && <Clock size={14} className="text-fg-3" aria-label="Recent" />}
-              {i === active && <CornerDownLeft size={14} className="text-fg-3" aria-hidden="true" />}
-            </li>
-          ))}
+          {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-3">{noMatch(query)}</li>}
+          {sections.map((sec, si) => {
+            const offset = sections.slice(0, si).reduce((n, x) => n + x.tools.length, 0);
+            return [
+              sec.label ? (
+                <li key={`h-${sec.label}`} className="px-3 pb-1 pt-2 text-meta font-semibold text-fg-3" role="presentation">
+                  {sec.label}
+                </li>
+              ) : null,
+              ...sec.tools.map((t, j) => {
+                const i = offset + j;
+                return (
+                  <li
+                    key={t.slug}
+                    id={`palette-${t.slug}`}
+                    data-index={i}
+                    role="option"
+                    aria-selected={i === active}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => go(t)}
+                    className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm", i === active ? "bg-sunken" : "")}
+                  >
+                    <FileIcon format={toolIconFormat(t)} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-fg">{t.title}</span>
+                      <span className="ml-2 text-fg-3">{CATEGORIES.find((c) => c.id === t.category)?.label}</span>
+                    </span>
+                    {!query && favourites.includes(t) && <Star size={14} className="fill-current text-fg-3" aria-label="Favourite" />}
+                    {!query && !favourites.includes(t) && recent.includes(t) && <Clock size={14} className="text-fg-3" aria-label="Recent" />}
+                    {i === active && <CornerDownLeft size={14} className="text-fg-3" aria-hidden="true" />}
+                  </li>
+                );
+              }),
+            ];
+          })}
         </ul>
       </div>
     </div>

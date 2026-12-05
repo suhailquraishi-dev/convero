@@ -6,13 +6,17 @@ export type Settings = Record<string, SettingValue>;
 /** Show a field only when another setting has (or doesn't have) a value. Plain data so it can cross to client components. */
 export type ShowIf = { key: string; is?: string; not?: string };
 
-export type SettingDef =
+/** `advanced` options start collapsed under "More options" unless they differ from the default. */
+export type SettingDef = { advanced?: boolean } & (
   | { key: string; label: string; type: "range"; min: number; max: number; step: number; default: number; unit?: string; hint?: string; showIf?: ShowIf }
   | { key: string; label: string; type: "number"; min?: number; max?: number; default: number; unit?: string; hint?: string; optional?: boolean; showIf?: ShowIf }
   | { key: string; label: string; type: "select"; options: { value: string; label: string }[]; default: string; hint?: string; showIf?: ShowIf }
   | { key: string; label: string; type: "toggle"; default: boolean; hint?: string; showIf?: ShowIf }
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; hint?: string; showIf?: ShowIf }
-  | { key: string; label: string; type: "color"; default: string; hint?: string; showIf?: ShowIf };
+  | { key: string; label: string; type: "color"; default: string; hint?: string; showIf?: ShowIf }
+);
+
+const adv = (list: SettingDef[]): SettingDef[] => list.map((d) => ({ ...d, advanced: true }));
 
 export type Engine = "image" | "pdf" | "pdfjs" | "data" | "zip" | "audio" | "none";
 
@@ -60,7 +64,7 @@ function imageConvertSettings(target: string): SettingDef[] {
   const list: SettingDef[] = [];
   if (target === "jpg" || target === "webp") list.push(quality);
   if (target === "jpg") list.push(background);
-  list.push(...resizeSettings);
+  list.push(...adv(resizeSettings));
   return list;
 }
 
@@ -435,7 +439,7 @@ for (const from of Object.keys(audioLabels)) {
     engine: "audio",
     op: "wav",
     status: "available",
-    settings: audioSettings,
+    settings: adv(audioSettings),
     description: `Decode ${audioLabels[from]} audio to uncompressed 16-bit WAV, with optional resampling, mono mixdown and trimming.`,
     maxSizeMB: 200,
     requires: "audio-decode",
@@ -454,7 +458,7 @@ for (const from of ["mp4", "webm", "mov"]) {
     engine: "audio",
     op: "wav",
     status: "available",
-    settings: audioSettings,
+    settings: adv(audioSettings),
     description: `Extract the soundtrack of a ${FORMATS[from].label} video as a WAV file. Works when your browser can decode the video's audio codec.`,
     maxSizeMB: 300,
     requires: "audio-decode",
@@ -476,7 +480,7 @@ tools.push(
     settings: [
       { key: "start", label: "Start at", type: "number", min: 0, default: 0, unit: "sec" },
       { key: "end", label: "End at", type: "number", min: 0, default: 30, unit: "sec", hint: "0 means the end of the file." },
-      ...audioSettings.slice(0, 2),
+      ...adv(audioSettings.slice(0, 2)),
     ],
     description: "Cut a clip out of an audio file by start and end time. Saves as WAV.",
     maxSizeMB: 200,

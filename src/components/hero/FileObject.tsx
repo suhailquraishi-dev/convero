@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * contents that show what the file is. Pure SVG in a 96 by 120 box; scale it
  * with CSS. Parts that scenes animate carry `data-part` names.
  */
-export type Content = "image" | "pdf" | "audio" | "audio-trimmed" | "csv" | "json" | "zip";
+export type Content = "image" | "pdf" | "page" | "audio" | "audio-trimmed" | "csv" | "json" | "zip";
 
 const BODY = "M12 1.5h52.6c1.6 0 3.1.6 4.2 1.8l24 24c1.1 1.1 1.7 2.6 1.7 4.2V108a10.5 10.5 0 0 1-10.5 10.5H12A10.5 10.5 0 0 1 1.5 108V12A10.5 10.5 0 0 1 12 1.5Z";
 const FOLD = "M66 1.8V21a8 8 0 0 0 8 8h20.2";
@@ -48,6 +48,23 @@ function Pdf({ c }: { c: string }) {
       <rect x="12" y="66" width="30" height="16" rx="3" fill={c} fillOpacity={0.12} />
       <rect x="46" y="67" width="38" height="3.6" rx="1.8" fill="#d4d4d9" />
       <rect x="46" y="75" width="28" height="3.6" rx="1.8" fill="#d4d4d9" />
+    </g>
+  );
+}
+
+/** A document page rendered as a picture: the PDF layout inside an image frame. */
+function Page({ c }: { c: string }) {
+  return (
+    <g>
+      <rect x="12" y="14" width="72" height="72" rx="6" fill="#fafafa" stroke="#111" strokeOpacity={0.06} />
+      <rect x="20" y="22" width="26" height="5" rx="2.5" fill="#e60023" />
+      {[34, 41, 48].map((y, i) => (
+        <rect key={y} x="20" y={y} width={[56, 48, 52][i]} height="3.2" rx="1.6" fill="#d4d4d9" />
+      ))}
+      <rect x="20" y="56" width="24" height="22" rx="3" fill={c} fillOpacity={0.18} />
+      <path d="M20 78 29 68l6 6 4-3 5 7Z" fill={c} fillOpacity={0.7} />
+      <rect x="50" y="57" width="26" height="3.2" rx="1.6" fill="#d4d4d9" />
+      <rect x="50" y="64" width="20" height="3.2" rx="1.6" fill="#d4d4d9" />
     </g>
   );
 }
@@ -150,6 +167,7 @@ export function FileObject({
       <path d={FOLD} fill={color} fillOpacity={0.1} stroke="#d4d4d9" strokeLinejoin="round" />
       {kind === "image" && <Thumb c={color} />}
       {kind === "pdf" && <Pdf c={color} />}
+      {kind === "page" && <Page c={color} />}
       {kind === "audio" && <Wave c={color} />}
       {kind === "audio-trimmed" && <Wave c={color} trimmed />}
       {kind === "csv" && <Table c={color} />}

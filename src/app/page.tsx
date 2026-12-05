@@ -8,7 +8,8 @@ import {
   Privacy,
   SectionHeading,
 } from "@/components/Sections";
-import { RecentTools, ToolGrid } from "@/components/ToolGrid";
+import { ToolGrid, YourTools } from "@/components/ToolGrid";
+import { AdSlot } from "@/components/AdSlot";
 import { FileIcon, CATEGORY_FORMAT } from "@/components/FileIcon";
 import { Workspace } from "@/components/workspace/Workspace";
 import { HeroConversionAnimation } from "@/components/hero/HeroConversionAnimation";
@@ -32,7 +33,7 @@ function HeroTrust() {
               ·
             </span>
           )}
-          {i === 0 && <Lock size={13} aria-hidden="true" className="text-fg-3" />}
+          {i === 0 && <Lock size={14} aria-hidden="true" className="text-fg-3" />}
           {t}
         </li>
       ))}
@@ -59,18 +60,18 @@ export default function Home() {
   return (
     <PageShell>
       <section aria-labelledby="home-title" className="border-b border-line bg-sunken">
-        <div className="container-page grid gap-x-10 pb-10 pt-8 [grid-template-areas:'text'_'upload'_'trust'_'anim'] md:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-12 lg:pt-10 lg:[grid-template-areas:'text_anim'_'upload_upload'_'trust_trust']">
+        <div className="container-page grid gap-x-10 pb-8 pt-6 [grid-template-areas:'text'_'upload'_'trust'_'anim'] md:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-10 lg:pt-8 lg:[grid-template-areas:'text_anim'_'upload_upload'_'trust_trust']">
           <div className="text-center [grid-area:text] lg:self-center lg:py-4 lg:text-left">
             <p className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-meta font-semibold text-fg-2">
               {AVAILABLE_TOOLS.length} tools. One workspace.
             </p>
             <h1
               id="home-title"
-              className="mt-4 text-balance text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.04em] text-fg sm:text-[3.25rem] lg:text-[4.25rem]"
+              className="mt-4 text-balance text-hero-sm text-fg sm:text-hero-md lg:text-hero"
             >
               Any file. <span className="lg:block">The right format.</span>
             </h1>
-            <p className="mx-auto mt-4 max-w-[34rem] text-[17px] leading-[1.55] text-fg-2 sm:text-lg lg:mx-0">
+            <p className="mx-auto mt-4 max-w-[34rem] text-lead-sm text-fg-2 sm:text-lead lg:mx-0">
               Convert, compress and edit images, PDFs, audio and more, directly in your browser.
             </p>
           </div>
@@ -84,7 +85,9 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="container-page space-y-16 py-14 md:space-y-20 md:py-20">
+      <div className="container-page space-y-12 py-10 md:space-y-16 md:py-12">
+        <YourTools />
+
         <section aria-labelledby="popular-title">
           <SectionHeading
             id="popular-title"
@@ -101,26 +104,24 @@ export default function Home() {
           <ToolGrid tools={popular} />
         </section>
 
-        <RecentTools />
-
         <section aria-labelledby="browse-title">
           <SectionHeading id="browse-title" title="Browse by category" />
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((c) => (
               <li key={c.id}>
                 <Link
                   href={`/tools/${c.id}`}
-                  className="flex h-full items-center gap-4 rounded-lg border border-line p-5 transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken"
+                  className="flex h-full items-center gap-3 rounded-lg border border-line px-4 py-3.5 transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken"
                 >
-                  <FileIcon format={CATEGORY_FORMAT[c.id]} size={40} />
+                  <FileIcon format={CATEGORY_FORMAT[c.id]} size={32} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-h3 text-fg">{c.label}</span>
+                      <span className="text-body font-semibold text-fg">{c.label}</span>
                       <span className="tabular text-meta text-fg-3">
                         {c.count} {c.count === 1 ? "tool" : "tools"}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-sm text-fg-2">
+                    <span className="mt-0.5 block text-meta text-fg-3">
                       {c.blurb}
                     </span>
                   </span>
@@ -129,6 +130,8 @@ export default function Home() {
             ))}
           </ul>
         </section>
+
+        <AdSlot id="home-mid" />
 
         <Privacy />
         <HowItWorks />

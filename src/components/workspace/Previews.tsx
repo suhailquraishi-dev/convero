@@ -50,13 +50,13 @@ export function highlight(text: string) {
     if (m.index > last) out.push(text.slice(last, m.index));
     if (m[1]) {
       out.push(
-        <span key={k++} className={m[2] ? "text-[#1d4ed8]" : "text-[#0b7d56]"}>
+        <span key={k++} className={m[2] ? "text-code-key" : "text-code-string"}>
           {m[1]}
         </span>,
       );
       if (m[2]) out.push(m[2]);
-    } else if (m[3]) out.push(<span key={k++} className="text-[#b45309]">{m[3]}</span>);
-    else out.push(<span key={k++} className="text-[#7c3aed]">{m[4]}</span>);
+    } else if (m[3]) out.push(<span key={k++} className="text-code-number">{m[3]}</span>);
+    else out.push(<span key={k++} className="text-code-literal">{m[4]}</span>);
     last = re.lastIndex;
   }
   out.push(text.slice(last));
@@ -104,7 +104,7 @@ export function TextPreview({ blob, format }: { blob: Blob; format: string }) {
           {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? "Copied" : "Copy"}
         </Button>
       </div>
-      <pre className="tabular max-h-72 overflow-auto p-3 font-mono text-[13px] leading-5 text-fg" tabIndex={0} aria-label={`${format.toUpperCase()} output, ${lines} lines`}>
+      <pre className="tabular max-h-72 overflow-auto p-3 font-mono text-meta leading-5 text-fg" tabIndex={0} aria-label={`${format.toUpperCase()} output, ${lines} lines`}>
         <code>{format === "json" ? highlight(shown) : shown}</code>
       </pre>
       {text.length > PREVIEW_LIMIT && <p className="border-t border-line px-3 py-1.5 text-meta text-fg-3">Preview shows the first 200,000 characters. The download has everything.</p>}

@@ -4,6 +4,8 @@ import { PageIntro, PageShell } from "@/components/Hero";
 import { Faq, SectionHeading } from "@/components/Sections";
 import { ToolGrid } from "@/components/ToolGrid";
 import { FileIcon } from "@/components/FileIcon";
+import { FavouriteButton } from "@/components/FavouriteButton";
+import { AdSlot } from "@/components/AdSlot";
 import { Workspace } from "@/components/workspace/Workspace";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { AVAILABLE_TOOLS, getTool, Tool } from "@/lib/registry";
@@ -73,13 +75,12 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
         ]}
         title={tool.title}
         description={tool.description}
+        aside={<FavouriteButton slug={tool.slug} title={tool.title} variant="button" />}
       />
       <div className="container-page">
-        <div className="max-w-[1040px]">
-          <Workspace tool={tool} />
-        </div>
+        <Workspace tool={tool} />
       </div>
-      <div className="container-page space-y-16 py-16 md:space-y-20 md:py-20">
+      <div className="container-page space-y-12 py-12 md:space-y-16 md:py-16">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-12">
           <section aria-labelledby="howto">
             <SectionHeading id="howto" title={`How to use ${tool.title}`} />
@@ -113,6 +114,8 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
             <ToolGrid tools={related} />
           </section>
         )}
+
+        <AdSlot id="tool-content" />
 
         <Faq items={faq(tool)} title={`${tool.title} questions`} />
       </div>

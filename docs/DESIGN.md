@@ -4,24 +4,28 @@ Convero is a utility. The interface stays out of the way: white and neutral surf
 
 ## Typeface
 
-Manrope, one family, loaded with `next/font`. Compared against Geist and Inter:
-
-- Geist is neat but narrow and technical; next to the wordmark's round letters it felt cold.
-- Inter is the safest choice but reads generic at display sizes.
-- Manrope has the same open, round geometry as the wordmark, stays legible at 13 px, and has tabular figures, which file sizes and percentages need.
+Geist, with Geist Mono for code, loaded with `next/font` (self-hosted, no layout shift). Manrope was used until Frontend Refinement Phase 2, which asked for Geist or Inter: Geist reads as a precise, product-grade utility face, has tabular figures, and its mono sibling keeps the JSON editor and previews in the same family. The wordmark is set in the same face, as before.
 
 Numbers that change (sizes, percentages, counts, times) use `.tabular`. Sentence case everywhere; no uppercase labels.
 
 | Token | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
-| `text-display` / `-sm` | 52 / 34 px | 700 | Homepage headline only |
+| `text-hero` / `-md` / `-sm` | 68 / 52 / 40 px, 1.04 | 600 | Homepage H1 only |
+| `text-display` / `-sm` | 52 / 34 px | 600 | Large page titles (unused today) |
 | `text-h1` / `-sm` | 38 / 30 px | 600 | Page titles |
 | `text-h2` / `-sm` | 26 / 22 px | 600 | Section titles |
-| `text-h3` | 18 px | 600 | Component titles |
+| `text-title` | 21 px | 600 | Component titles (uploader, dialogs) |
+| `text-h3` | 18 px | 600 | Card and group titles |
+| `text-lead` / `-sm` | 18 / 17 px, 1.55 | 400 | The one line under a page title |
 | `text-body` | 16 px / 1.5 | 400 | Body |
 | `text-btn` | 15 px | 600 | Large buttons |
 | `text-sm` | 14 px | 400 to 600 | Supporting text, controls |
-| `text-meta` | 13 px | 400 to 600 | Metadata, hints |
+| `text-meta` | 13 px | 400 to 600 | Metadata, hints, code |
+| `text-xs` | 12 px | 400 to 600 | Keyboard keys, ad labels |
+
+No arbitrary font sizes remain in components; the only fixed size is the wordmark's, which belongs to the logo lockup.
+
+Icons (lucide) use four sizes: 14 (inline with meta text and badges), 16 (buttons and body), 20 (large buttons, search fields), 24 (feature icons). File illustrations (`FileIcon`) use 24, 28, 32 and 34 px depending on the row height.
 
 ## Colour
 
@@ -148,7 +152,7 @@ No sizes or percentages are shown, so nothing is invented.
 | Completed hold | to end minus 400 ms | 2.1 s | |
 | Transition (fade while the next file appears) | | 400 ms | ease |
 
-Scenes last 6.6 s (convert, restructure), 7.1 s (merge) and 7.3 s (trim): 27.6 s per loop.
+Scenes last 6.0 s (convert, restructure); merge and trim, kept for other pages, last 6.5 and 6.7 s. The homepage loop is 24 s.
 
 Engine: the official mark on a white 52 to 68 px tile. While a file approaches and crosses, the tile gets a thin red outline, the gate line turns red and a 3 px bar inside the tile fills; the mark eases to 0.9 scale and back once. Files pass in front of the tile. No spin, bounce, particles or glow.
 
@@ -202,3 +206,28 @@ In the site header and footer, `<Logo />` draws the official symbol inline and s
 `src/app/icon.svg` (favicon) is the red icon. `src/app/opengraph-image.png` is the primary lockup on white at 1200 by 630.
 
 Kit rules: Convero Red is never used for body text. Keep clear space of a quarter of the icon height around the logo, and never show the horizontal lockup narrower than 120 px (it renders at 126 px in the header).
+
+
+## Tool discovery
+
+- **Search** (palette with Cmd K or Ctrl K, and the filter on `/tools`) understands formats, extensions, "x to y" pairs and everyday phrases ("make my photo smaller", "extract audio from video", "join pdfs", "iphone video sound").
+- **Favourites**: a star on each tool page and on rows in `/tools`. Stored in local storage only. They appear first in the palette, as a filter on `/tools`, and in "Your tools" on the homepage.
+- **Recently used** follows favourites in the palette and on the homepage.
+- **Planned tools are never results.** When a query matches only a planned tool, search says so in plain words ("Compress PDF is planned but not available yet").
+
+## Tool cards
+
+One row: 32 px file icon, the tool name, and one line (the first sentence of the description, truncated). Cards are 64 px tall, 8 px apart. Category cards follow the same pattern.
+
+## Options
+
+Each option can be marked `advanced` in the registry. Basic options show directly; advanced ones (resize on conversions, sample rate and channels, trimming on audio conversions) sit under "More options", which names what is inside and opens on its own when one of them is already changed.
+
+## Advertising slots
+
+`src/components/AdSlot.tsx`. Google AdSense is loaded on every page (in the root layout) for site verification and ads. Convero's own slots stay off until `NEXT_PUBLIC_ADS=1`.
+
+- Placements: between the category list and the privacy section on the homepage (`home-mid`), and between related tools and the FAQ on tool pages (`tool-content`). Never inside or next to the uploader, file list, convert or download controls.
+- Each slot reserves its height (90 px desktop; 100 px or 250 px on mobile), so a late ad cannot shift the page.
+- Always labelled "Advertisement".
+- AdSense Auto ads, if switched on in the AdSense dashboard, choose their own positions and can ignore these rules; keep them off, or exclude the converter area there.

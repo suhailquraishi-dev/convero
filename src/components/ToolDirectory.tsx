@@ -7,18 +7,22 @@ import { CATEGORIES, Category } from "@/lib/formats";
 import { AVAILABLE_TOOLS, LIVE_CATEGORIES, PLANNED_TOOLS, toolIconFormat } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
-import { searchTools } from "./CommandPalette";
+import { noMatch, searchTools } from "./CommandPalette";
+import { FavouriteButton, useFavourites } from "./FavouriteButton";
 
 /** Working tools grouped by category as compact, scannable lists. Planned tools live in <Roadmap />, never here. */
 export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; headingLevel?: 2 | 3 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Category | "all">(only ?? "all");
+  const [filter, setFilter] = useState<Category | "all" | "favourites">(only ?? "all");
+  const favourites = useFavourites();
   const H = headingLevel === 2 ? "h2" : "h3";
 
   const matches = useMemo(() => searchTools(query, AVAILABLE_TOOLS), [query]);
-  const groups = LIVE_CATEGORIES.filter((c) => filter === "all" || c.id === filter)
-    .map((c) => ({ ...c, tools: matches.filter((t) => t.category === c.id) }))
-    .filter((g) => g.tools.length);
+  const groups = (
+    filter === "favourites"
+      ? [{ id: "favourites", label: "Favourites", tools: matches.filter((t) => favourites.includes(t.slug)) }]
+      : LIVE_CATEGORIES.filter((c) => filter === "all" || c.id === filter).map((c) => ({ ...c, tools: matches.filter((t) => t.category === c.id) }))
+  ).filter((g) => g.tools.length);
   const count = groups.reduce((n, g) => n + g.tools.length, 0);
 
   return (
@@ -37,7 +41,7 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
         </label>
         {!only && (
           <div role="group" aria-label="Category" className="flex flex-wrap gap-1">
-            {[{ id: "all" as const, label: "All" }, ...LIVE_CATEGORIES].map((c) => (
+            {[{ id: "all" as const, label: "All" }, ...(favourites.length ? [{ id: "favourites" as const, label: `Favourites (${favourites.length})` }] : []), ...LIVE_CATEGORIES].map((c) => (
               <button
                 key={c.id}
                 type="button"
@@ -60,7 +64,7 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
 
       {groups.length === 0 && (
         <p className="mt-10 text-center text-body text-fg-2">
-          No tool matches &ldquo;{query}&rdquo;. Try a format such as PNG or PDF, or an action such as merge.
+          {noMatch(query)}
         </p>
       )}
 
@@ -71,7 +75,7 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
               <H id={`cat-${g.id}`} className="text-h3 text-fg">
                 {g.label}
               </H>
-              {!only && (
+              {!only && g.id !== "favourites" && (
                 <Link href={`/tools/${g.id}`} className="inline-flex items-center gap-1 rounded-sm text-meta font-semibold text-fg-2 hover:text-fg">
                   View all <ArrowRight size={14} aria-hidden="true" />
                   <span className="sr-only">{g.label} tools</span>
@@ -80,12 +84,16 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
             </div>
             <ul className={cn("mt-1", only && "grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3")}>
               {g.tools.map((t) => (
-                <li key={t.slug}>
-                  <Link href={`/${t.slug}`} className="group -mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-[120ms] hover:bg-sunken">
+                <li key={t.slug} className="group/row -mx-2 flex items-center rounded-md transition-colors duration-[120ms] hover:bg-sunken">
+                  <Link href={`/${t.slug}`} className="flex min-h-11 flex-1 items-center gap-3 rounded-md px-2 py-1.5">
                     <FileIcon format={toolIconFormat(t)} size={24} />
                     <span className="flex-1 text-sm font-semibold text-fg">{t.title}</span>
-                    <ArrowRight size={14} className="text-fg-3 opacity-0 transition-opacity duration-[120ms] group-hover:opacity-100" aria-hidden="true" />
                   </Link>
+                  <FavouriteButton
+                    slug={t.slug}
+                    title={t.title}
+                    className={cn("mr-1 [@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100", favourites.includes(t.slug) && "[@media(hover:hover)]:opacity-100")}
+                  />
                 </li>
               ))}
             </ul>
