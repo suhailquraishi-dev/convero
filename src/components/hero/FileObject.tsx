@@ -174,7 +174,7 @@ export function FileObject({
       {kind === "json" && <Json c={color} />}
       {kind === "zip" && <Zip c={color} />}
       <rect x="-6" y="92" width={band} height="20" rx="4.5" fill={color} />
-      <text x={-6 + band / 2} y="106.3" textAnchor="middle" fill="#fff" fontSize="12.5" fontWeight={800} letterSpacing="0.03em" fontFamily="var(--font-manrope), system-ui, sans-serif">
+      <text x={-6 + band / 2} y="106.3" textAnchor="middle" fill="#fff" fontSize="12.5" fontWeight={800} letterSpacing="0.03em" fontFamily="var(--font-geist), system-ui, sans-serif">
         {text}
       </text>
     </svg>
