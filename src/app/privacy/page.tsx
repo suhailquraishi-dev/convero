@@ -1,4 +1,5 @@
 import { ANALYTICS_EVENTS, ANALYTICS_PROVIDER } from "@/lib/analytics";
+import { MONITORING_DSN } from "@/lib/monitoring";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/Prose";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <ProsePage title="Privacy policy" subtitle="Plain answers about what happens to your files and data. Last updated 5 December 2026.">
+    <ProsePage title="Privacy policy" subtitle="Plain answers about what happens to your files and data. Last updated 6 December 2026.">
       <h2>Your files stay on your device</h2>
       <p>
         Every tool you can use on Convero runs inside your web browser. The file is read, converted and saved by code running on your own computer or phone.
@@ -44,6 +45,12 @@ export default function Privacy() {
             the length of the query and the position of the result picked. File contents, file names, folder paths, document metadata, the words you search
             for and anything you type are never sent. A download is counted when it starts; browsers do not report whether the file was saved.
           </p>
+          <p>
+            Pages viewed are counted too: the page address without anything after the question mark, the site that linked to Convero (its address only),
+            campaign tags such as utm_source, and the screen size. {ANALYTICS_PROVIDER} sets no cookies and stores nothing on your device. Like any website, it
+            sees your IP address and browser when the count is made; it uses them to tell visits and countries apart and does not keep the IP address or build
+            a profile of you. No {ANALYTICS_PROVIDER} script runs on Convero: each count is one small request made by Convero&apos;s own code.
+          </p>
         </>
       ) : (
         <>
@@ -54,6 +61,20 @@ export default function Privacy() {
           </p>
         </>
       )}
+
+      {MONITORING_DSN ? (
+        <>
+          <h2>Error reports</h2>
+          <p>
+            When something breaks, such as a tool that fails to load or a conversion that stops with an unexpected error, Convero sends a short error report to
+            Sentry so the problem can be fixed. A report contains the kind of problem, the tool, the file format, a coarse size range, the name of the error
+            type, the places in Convero&apos;s own code where it happened, the page address without anything after the question mark, the release and your
+            browser&apos;s user agent. It never contains error message text, file contents, file names, document metadata, anything you type or a recording of
+            the page. Sentry sets no cookies on Convero, Convero asks Sentry not to store IP addresses, and reports are deleted after Sentry&apos;s retention
+            period (30 days on the current plan).
+          </p>
+        </>
+      ) : null}
 
       <h2>Hosting</h2>
       <p>

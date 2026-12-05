@@ -5,6 +5,7 @@
  */
 import { FORMATS } from "../formats";
 import type { Settings, Tool } from "../registry";
+import { report } from "../monitoring";
 import { baseName, throwIfAborted, UserError } from "../utils";
 import { decodeBitmap, domEnv, encode, makeCanvas as coreMakeCanvas, pdfImage, processImage, type AnyCanvas, type Drawable } from "./image-core";
 import type { RunContext, RunResult } from "./types";
@@ -58,10 +59,10 @@ function callWorker(req: WorkerRequest, signal: AbortSignal, onProgress: (v: num
     let timer: ReturnType<typeof setTimeout>;
     const arm = () => {
       clearTimeout(timer);
-      timer = setTimeout(
-        () => finish(() => reject(new UserError("This image took too long to process and was stopped. Try a smaller image."))),
-        WORKER_TIMEOUT_MS,
-      );
+      timer = setTimeout(() => {
+        report("worker_timeout", undefined, { engine: "image", format: req.format ?? undefined });
+        finish(() => reject(new UserError("This image took too long to process and was stopped. Try a smaller image.")));
+      }, WORKER_TIMEOUT_MS);
     };
     if (signal.aborted) return onAbort();
     signal.addEventListener("abort", onAbort);
@@ -78,6 +79,7 @@ function callWorker(req: WorkerRequest, signal: AbortSignal, onProgress: (v: num
     // A load failure (blocked script, old browser) means we fall back to the main thread.
     worker.onerror = (e) => {
       e.preventDefault();
+      report("worker_crash", undefined, { engine: "image", format: req.format ?? undefined });
       finish(() => reject(new WorkerUnavailable()));
     };
     arm();

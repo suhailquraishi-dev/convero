@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
+import { Suspense } from "react";
+import { Telemetry } from "@/components/Telemetry";
 import { CommandPaletteProvider } from "@/components/CommandPalette";
 import { ToastProvider } from "@/components/ui/toast";
 import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC, adsenseScriptLoading } from "@/lib/ads";
@@ -47,6 +49,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ToastProvider>
           <CommandPaletteProvider>{children}</CommandPaletteProvider>
         </ToastProvider>
+        <Suspense fallback={null}>
+          <Telemetry />
+        </Suspense>
       </body>
     </html>
   );

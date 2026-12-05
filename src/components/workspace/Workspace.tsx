@@ -42,7 +42,8 @@ import {
 import { handoff, takeHandoff } from "@/lib/handoff";
 import { loadSamples, samplesFor } from "@/lib/samples";
 import { sizeRange, track } from "@/lib/analytics";
-import { describeError, runTool, warmEngine } from "@/lib/engines";
+import { describeError, issueKind, runTool, warmEngine } from "@/lib/engines";
+import { report } from "@/lib/monitoring";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
@@ -233,7 +234,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         accepted.push(f);
       }
       if (!accepted.length) return;
-      track("files_added", { count: accepted.length });
+      track("files_added", { tool: tool?.slug ?? "convert", count: accepted.length });
       const fresh: Item[] = accepted.map((file) => ({
         id: uid(),
         file,
@@ -264,6 +265,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         if (tool) {
           const ok = acceptsFormat(tool, det.format);
           const big = ok ? sizeProblem(tool, it.file.size) : null;
+          if (!ok) report("unsupported_file", undefined, { tool: tool.slug, format: det.format ?? "unknown" });
           update(it.id, {
             format: det.format,
             mismatch: det.mismatch,
@@ -291,6 +293,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
               )
             : undefined;
           const big = sizeProblem(chosen, it.file.size);
+          if (!chosen) report("unsupported_file", undefined, { tool: "convert", format: det.format ?? "unknown" });
           update(it.id, {
             format: det.format,
             mismatch: det.mismatch,
@@ -504,7 +507,12 @@ export function Workspace({ tool }: { tool?: Tool }) {
         setAnnouncement(`${it.file.name} converted.`);
       } catch (e) {
         const cancelled = e instanceof DOMException && e.name === "AbortError";
-        if (!cancelled) track("conversion_failed", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
+        if (!cancelled) {
+          const props = { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) };
+          track("conversion_failed", props);
+          const kind = issueKind(e);
+          if (kind) report(kind, e, props);
+        }
         update(id, {
           status: cancelled ? "cancelled" : "failed",
           progress: null,
@@ -670,7 +678,12 @@ export function Workspace({ tool }: { tool?: Tool }) {
         results: [],
         inputBytes,
       });
-      if (!cancelled) track("conversion_failed", { tool: t.slug, engine: t.engine, count: eligible.length });
+      if (!cancelled) {
+        const props = { tool: t.slug, engine: t.engine, count: eligible.length };
+        track("conversion_failed", props);
+        const kind = issueKind(e);
+        if (kind) report(kind, e, props);
+      }
       setAnnouncement(
         cancelled ? "Cancelled." : `${t.title} failed. ${describeError(e)}`,
       );
@@ -707,7 +720,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const downloadOne = (r: ResultFile) => {
     downloadBlob(r.blob, r.name);
-    track("download_initiated", { format: r.format, count: 1 });
+    track("download_initiated", { tool: tool?.slug ?? "convert", format: r.format, count: 1 });
     markDownloaded([r.id]);
     toast(`Downloaded ${r.name}`);
   };
@@ -731,10 +744,11 @@ export function Workspace({ tool }: { tool?: Tool }) {
         `convero-${new Date().toISOString().slice(0, 10)}.zip`,
       );
       markDownloaded(list.map((r) => r.id));
-      track("download_initiated", { format: "zip", count: list.length });
+      track("download_initiated", { tool: tool?.slug ?? "convert", format: "zip", count: list.length });
       toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));
+      report(issueKind(e) === "engine_load_failed" ? "engine_load_failed" : "download_failed", e, { engine: "zip", count: list.length });
     } finally {
       setZipping(false);
     }

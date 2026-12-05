@@ -1,5 +1,6 @@
 import type { Settings, Tool } from "../registry";
 import { UserError } from "../utils";
+import type { IssueKind } from "../monitoring";
 import type { RunContext, RunResult } from "./types";
 
 /**
@@ -53,12 +54,25 @@ export function warmEngine(tool: Tool | undefined) {
     zip: () => import("./zip").then((m) => m.warmZip()),
     audio: () => import("./audio"),
   };
-  (loaders[tool.engine]?.() ?? Promise.resolve()).catch(() => warmed.delete(tool.engine));
+  (loaders[tool.engine]?.() ?? Promise.resolve()).catch((e) => {
+    warmed.delete(tool.engine);
+    // Offline is expected and retried later; anything else means the engine itself is broken.
+    if (typeof navigator === "undefined" || navigator.onLine) void import("../monitoring").then((m) => m.report("engine_load_failed", e, { engine: tool.engine, tool: tool.slug }));
+  });
 }
 
 function isLoadFailure(e: unknown) {
   const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
   return /ChunkLoadError|Loading chunk|dynamically imported module|Failed to fetch|NetworkError|importScripts/i.test(text);
+}
+
+/** Which monitoring issue a failed conversion is, or null for a cancel or an offline load failure. */
+export function issueKind(e: unknown): IssueKind | null {
+  if (e instanceof DOMException && e.name === "AbortError") return null;
+  if (e instanceof UserError) return "conversion_rejected";
+  if (isLoadFailure(e)) return typeof navigator !== "undefined" && !navigator.onLine ? null : "engine_load_failed";
+  if (e instanceof RangeError || (e instanceof Error && /memory|allocation/i.test(e.message))) return "out_of_memory";
+  return "conversion_error";
 }
 
 export function describeError(e: unknown): string {

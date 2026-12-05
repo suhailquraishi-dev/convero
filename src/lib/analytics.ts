@@ -1,8 +1,9 @@
 /**
- * Privacy-conscious product events. Nothing is sent anywhere until a provider is connected:
- * set window.converoAnalytics = (name, props) => ... from an approved, lightweight script.
- * Only the fields typed below can be sent. File names, contents, paths and exact sizes are
- * never accepted: sizes go out as coarse ranges.
+ * Privacy-conscious product events. Nothing is sent anywhere until a provider is connected
+ * (see components/Telemetry.tsx, which connects GoatCounter when NEXT_PUBLIC_GOATCOUNTER_URL is set).
+ * Only the fields typed below can be sent, and string values must be short slugs such as
+ * "png-to-jpg" or "webp". File names, contents, paths and exact sizes are never accepted:
+ * sizes go out as coarse ranges.
  */
 export type EventName =
   | "tool_viewed"
@@ -43,7 +44,7 @@ export function sizeRange(bytes: number): EventProps["sizeRange"] {
 }
 
 /**
- * The provider's name, e.g. "Plausible". Events are only sent when this is set, so the privacy
+ * The provider's name, e.g. "GoatCounter". Events are only sent when this is set, so the privacy
  * policy (which reads the same variable) always describes what actually happens.
  */
 export const ANALYTICS_PROVIDER = process.env.NEXT_PUBLIC_ANALYTICS_PROVIDER?.trim() || null;
@@ -54,14 +55,33 @@ export const ANALYTICS_EVENTS: EventName[] = [
   "download_initiated", "next_action_selected", "search_selected", "search_no_result", "tool_requested", "sample_used",
 ];
 
+const SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const SIZES = new Set(["<1MB", "1-10MB", "10-50MB", "50-200MB", ">200MB"]);
+
+/**
+ * Keeps only allowlisted fields with safe values: slugs for names (lowercase letters, digits and
+ * hyphens, so no file name with a dot or space can pass), small whole numbers for counts, and the
+ * fixed size ranges. Anything else is dropped.
+ */
+export function safeProps(props: EventProps): EventProps {
+  const safe: EventProps = {};
+  for (const k of ["tool", "format", "engine", "preset"] as const) {
+    const v = props[k];
+    if (typeof v === "string" && SLUG.test(v)) safe[k] = v;
+  }
+  for (const k of ["count", "position", "queryLength"] as const) {
+    const v = props[k];
+    if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10000) safe[k] = v;
+  }
+  if (props.sizeRange && SIZES.has(props.sizeRange)) safe.sizeRange = props.sizeRange;
+  return safe;
+}
+
 export function track(name: EventName, props: EventProps = {}) {
   if (!ANALYTICS_PROVIDER || typeof window === "undefined" || !window.converoAnalytics) return;
-  const safe: EventProps = {};
-  for (const k of ["tool", "format", "engine", "count", "sizeRange", "position", "queryLength", "preset"] as const) {
-    if (props[k] !== undefined) (safe as Record<string, unknown>)[k] = props[k];
-  }
+  if (!ANALYTICS_EVENTS.includes(name)) return;
   try {
-    window.converoAnalytics(name, safe);
+    window.converoAnalytics(name, safeProps(props));
   } catch {
     // Analytics must never break the tool.
   }
