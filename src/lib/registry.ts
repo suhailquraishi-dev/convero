@@ -81,6 +81,17 @@ const audioSettings: SettingDef[] = [
 
 const tools: Tool[] = [];
 
+/** Formats that can carry transparency, so the conversion notes stay accurate. */
+const ALPHA_INPUTS = new Set(["png", "webp", "gif", "svg", "avif", "ico", "bmp"]);
+
+function pairNote(from: string, to: string) {
+  if (to === "jpg") return ALPHA_INPUTS.has(from) ? "JPG has no transparency, so transparent areas are filled with a background colour you choose." : "JPG output is smaller but lossy; set the quality to balance size and detail.";
+  if (to === "webp") return from === "jpg" ? "WebP is often smaller than JPG at similar visual quality." : "WebP keeps transparency and is often smaller than PNG or JPG at similar visual quality.";
+  if (from === "jpg") return "PNG adds no further loss, but it cannot restore detail that JPG compression already removed, and the file is usually larger.";
+  if (from === "svg") return "The vector drawing is turned into pixels at its own size, with transparency kept.";
+  return "PNG is lossless, so the pixels are saved without further loss, and transparency is kept.";
+}
+
 function imagePair(from: string, to: string, extraInputs: string[] = []) {
   const f = FORMATS[from];
   const t = FORMATS[to];
@@ -98,7 +109,7 @@ function imagePair(from: string, to: string, extraInputs: string[] = []) {
     status: "available",
     preset: { format: to },
     settings: imageConvertSettings(to),
-    description: `Convert ${f.label} images to ${t.label} in your browser. ${t.id === "jpg" ? "Transparent areas get a background colour you choose." : t.id === "webp" ? "WebP keeps quality high at a fraction of the size." : "PNG is lossless and keeps transparency."}`,
+    description: `Convert ${f.label} images to ${t.label} in your browser. ${pairNote(from, to)}`,
     maxSizeMB: 80,
     requires: to === "webp" ? "webp-encode" : undefined,
   });
@@ -398,7 +409,7 @@ tools.push(
       { key: "dpi", label: "Resolution", type: "select", default: "150", options: [{ value: "72", label: "72 DPI (screen)" }, { value: "150", label: "150 DPI" }, { value: "300", label: "300 DPI (print)" }] },
       pageRange(),
     ],
-    description: "Render each PDF page as a lossless PNG image.",
+    description: "Render each PDF page as a PNG image at screen or print resolution. Text in the result is part of the picture.",
     maxSizeMB: 200,
     requires: "pdfjs",
   },
