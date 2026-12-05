@@ -12,7 +12,10 @@ import { FileIcon } from "./FileIcon";
 const PaletteContext = createContext<{ open: () => void }>({ open: () => {} });
 export const useCommandPalette = () => useContext(PaletteContext);
 
-/** Words people use for the same thing. Each maps to terms found in tool data. */
+/**
+ * Words people use for the same thing. Each maps to terms found in tool data;
+ * "a|b" means either term counts, so "make image smaller" finds compress and resize.
+ */
 const SYNONYMS: Record<string, string> = {
   jpeg: "jpg",
   tif: "tiff",
@@ -23,8 +26,48 @@ const SYNONYMS: Record<string, string> = {
   pic: "image",
   img: "image",
   shrink: "compress",
-  smaller: "compress",
-  reduce: "compress",
+  smaller: "compress|resize",
+  smallest: "compress",
+  lighter: "compress",
+  reduce: "compress|resize",
+  size: "compress|resize",
+  bigger: "resize",
+  larger: "resize",
+  upscale: "resize",
+  downscale: "resize",
+  width: "resize",
+  height: "resize",
+  mirror: "flip",
+  straighten: "rotate",
+  sideways: "rotate",
+  upside: "rotate|flip",
+  remove: "delete|remove",
+  erase: "delete|remove",
+  strip: "remove metadata",
+  location: "metadata",
+  gps: "metadata",
+  privacy: "metadata",
+  split: "split|extract",
+  separate: "split|extract",
+  pages: "pdf",
+  page: "pdf",
+  text: "text|txt",
+  read: "text",
+  ocr: "text",
+  frame: "crop",
+  zipped: "zip",
+  folder: "zip",
+  bundle: "zip",
+  pack: "create zip",
+  video: "video|mp4|webm|mov",
+  movie: "video|mp4|mov",
+  voice: "audio",
+  recording: "audio",
+  podcast: "audio",
+  excel: "csv",
+  table: "csv",
+  validate: "format",
+  tidy: "format",
   optimise: "compress",
   optimize: "compress",
   minify: "compress",
@@ -44,15 +87,26 @@ const SYNONYMS: Record<string, string> = {
   beautify: "format",
   prettify: "format",
   pretty: "format",
-  turn: "rotate",
   spreadsheet: "csv",
   exif: "metadata",
 };
-const STOP = new Set(["to", "into", "in", "as", "from", "convert", "converter", "file", "files", "online", "free", "a", "the", "my", "for"]);
+const STOP = new Set([
+  "to", "into", "in", "as", "from", "convert", "converter", "converting", "change", "turn", "file", "files", "online", "free",
+  "a", "an", "the", "my", "for", "of", "on", "with", "and", "make", "how", "do", "i", "can", "me", "want", "need", "please",
+  "tool", "this", "it", "is", "without", "quality", "losing", "fast", "quick", "easy", "way", "best",
+]);
 
 function normalise(term: string) {
   const t = term.replace(/^\./, "");
-  return SYNONYMS[t] ?? t;
+  if (SYNONYMS[t]) return SYNONYMS[t];
+  if (FORMATS[t]) return t;
+  // Plurals: "pdfs", "images", "pngs".
+  if (t.length > 3 && t.endsWith("s")) {
+    const single = t.slice(0, -1);
+    if (SYNONYMS[single]) return SYNONYMS[single];
+    return single;
+  }
+  return t;
 }
 
 /**
@@ -64,8 +118,10 @@ export function searchTools(query: string, list: Tool[] = AVAILABLE_TOOLS) {
   if (!q) return list;
   const raw = q.split(/[\s,]+/).filter(Boolean);
   const pairIdx = raw.findIndex((w) => w === "to" || w === "into");
-  const terms = raw.filter((w) => !STOP.has(w)).flatMap((w) => normalise(w).split(" "));
-  if (!terms.length) return list;
+  // Each term is a set of alternatives; a tool must match one of each.
+  const groups = raw.filter((w) => !STOP.has(w)).flatMap((w) => normalise(w).split(" ").map((g) => g.split("|")));
+  if (!groups.length) return list;
+  const terms = groups.map((g) => g[0]);
   const isFormat = (w: string) => !!FORMATS[w];
   // Explicit "x to y", or two bare formats in a row.
   let pair: [string, string] | null = null;
@@ -97,11 +153,12 @@ export function searchTools(query: string, list: Tool[] = AVAILABLE_TOOLS) {
         if (fromOk && toOk) score += 100;
         else if (fromOk || toOk) score += 10;
         else return null;
-      } else if (!terms.every((term) => words.includes(term))) return null;
+      } else if (!groups.every((g) => g.some((term) => words.includes(term)))) return null;
       const title = t.title.toLowerCase();
       if (title === q) score += 60;
       if (title.startsWith(terms[0])) score += 20;
-      if (terms.every((term) => title.includes(term))) score += 15;
+      if (groups.every((g) => g.some((term) => title.includes(term)))) score += 15;
+      score += groups.filter((g) => g.some((term) => t.action.toLowerCase().includes(term))).length * 8;
       if (t.inputs.includes(terms[0])) score += 5;
       return { t, score };
     })
