@@ -238,3 +238,13 @@ test("keyboard: the file picker button is reachable and labelled", async ({ page
   await choose.focus();
   await expect(choose).toBeFocused();
 });
+
+test("metadata removal really strips EXIF", async ({ page }) => {
+  await guard(page);
+  await page.goto("/remove-image-metadata");
+  await addFiles(page, [fixture("with-exif.jpg")]);
+  expect(fs.readFileSync(fixture("with-exif.jpg")).includes(Buffer.from("Exif"))).toBe(true);
+  const out = await runAndDownload(page);
+  expect(magic(out.buf)).toBe("jpg");
+  expect(out.buf.includes(Buffer.from("Exif"))).toBe(false);
+});

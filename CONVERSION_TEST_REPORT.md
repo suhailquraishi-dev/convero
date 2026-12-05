@@ -3,7 +3,7 @@
 Run on 5 December 2026, branch `final-launch-readiness`, against a local production build
 (`npm run build`, then `next start`). Ad hosts were blocked in every browser test.
 
-**Overall result: 275 passed, 0 failed, 16 skipped.**
+**Overall result: 275 passed, 0 failed, 16 skipped**, plus an EXIF stripping test added afterwards (3 passed, one per browser): 278 passed in total.
 
 Browsers: Chromium (Playwright 1.63, build 1243), Firefox 155 and WebKit 26.6, all on Linux. Mobile runs are
 emulation (Pixel 7, iPhone 15), not real devices.
@@ -107,6 +107,7 @@ Every conversion test also checks that there were no page errors and no POST req
 | Files never leave the browser | PASS: no request bodies, no POSTs, no hosts other than the site (ads blocked) |
 | Invalid URL parameters | PASS: ignored; defaults kept; canonical unchanged |
 | Keyboard: Ctrl+K, type, Enter | PASS: "photo under 100kb" opens the 100 KB preset |
+| JPEG with an EXIF block, through Remove metadata | PASS: the output has no Exif segment |
 
 ## Bugs found by these tests and fixed
 
