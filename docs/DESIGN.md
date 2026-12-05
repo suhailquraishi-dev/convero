@@ -115,7 +115,7 @@ Rules:
 - **Pauses** when less than 20% is on screen, when the tab is hidden, and with the Pause button (outside the decorative region, keyboard reachable). Reduced motion: still frame, no button.
 - **Hidden from assistive technology** (`aria-hidden`). The page has the same information as text (a visually hidden summary under the heading, plus metadata).
 
-Explorations: three directions were built at `/lab` (noindex, not in the sitemap): A, a mixed stream through the mark (chosen); B, one file at a time with labelled pairs (clear but too narrow to show range); C, batches (close to A but busier). A recording of the final loop is in `docs/media/hero-animation.mp4`.
+Explorations: three directions were built on a temporary page (removed before launch; see git history at c0f5b65): A, a mixed stream through the mark (chosen); B, one file at a time with labelled pairs (clear but too narrow to show range); C, batches (close to A but busier). A recording of the final loop is in `docs/media/hero-animation.mp4`.
 
 ## Brand assets
 
