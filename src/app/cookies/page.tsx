@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function Cookies() {
   return (
-    <ProsePage title="Cookie policy" subtitle="What is stored in your browser, and why. Last updated 5 December 2026.">
+    <ProsePage title="Cookie policy" subtitle="What is stored in your browser, and why. Last updated 6 December 2026.">
       <h2>Convero&apos;s own storage</h2>
       <p>Convero does not set its own cookies. It uses your browser&apos;s local storage for two small lists:</p>
       <ul>
@@ -24,6 +24,10 @@ export default function Cookies() {
       <p>
         These lists hold tool names only, never files, file names or personal details. They stay on your device and are not sent to Convero or anyone else.
         They are needed for features you choose to use, and you can remove them at any time by clearing this site&apos;s data in your browser settings.
+      </p>
+      <p>
+        Convero&apos;s usage statistics and error reports, described in the <Link href="/privacy">privacy policy</Link>, set no cookies and store nothing in
+        your browser.
       </p>
 
       <h2>Google AdSense cookies</h2>

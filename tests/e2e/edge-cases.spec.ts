@@ -197,18 +197,25 @@ test("works offline once the page has loaded", async ({ page, context, browserNa
 
 test("files never leave the browser", async ({ page }) => {
   const g = await guard(page);
+  // Usage counts (GoatCounter) and error reports (Sentry) are allowed when configured, but may
+  // never carry the file, its name or its content.
+  const TELEMETRY = /\.goatcounter\.com$|\.sentry\.io$/;
   const bodies: number[] = [];
+  const sent: string[] = [];
   page.on("request", (r) => {
+    const host = new URL(r.url()).hostname;
     const body = r.postDataBuffer();
-    if (body) bodies.push(body.length);
+    if (TELEMETRY.test(host)) sent.push(r.url() + (body ? body.toString("latin1") : ""));
+    if (body && !TELEMETRY.test(host)) bodies.push(body.length);
   });
   await page.goto("/merge-pdf");
   await addFiles(page, [sample("convero-sample-document-1.pdf"), sample("convero-sample-document-2.pdf")]);
   await runAndDownload(page);
-  expect(g.posts).toEqual([]);
+  expect(g.posts.filter((p) => !/\/api\/\d+\/envelope\/$/.test(p))).toEqual([]);
   expect(bodies).toEqual([]);
-  // Only the site itself and blocked ad hosts were contacted.
-  expect(g.external.filter((h) => !/google|doubleclick|adtrafficquality/.test(h))).toEqual([]);
+  expect(sent.filter((s) => /convero-sample-document|%PDF/.test(s))).toEqual([]);
+  // Only the site itself, blocked ad hosts and the telemetry hosts were contacted.
+  expect(g.external.filter((h) => !/google|doubleclick|adtrafficquality/.test(h) && !TELEMETRY.test(h))).toEqual([]);
 });
 
 test("invalid shared settings are ignored", async ({ page }) => {
