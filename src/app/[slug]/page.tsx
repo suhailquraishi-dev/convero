@@ -115,8 +115,6 @@ function PrivacyLine({ tool }: { tool: Tool }) {
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-fg-2">
       <Lock size={14} aria-hidden="true" className="text-fg-3" />
-      <span>Processed on your device</span>
-      <span aria-hidden="true" className="text-fg-3">·</span>
       <span>Up to {tool.maxSizeMB} MB per file</span>
       <span aria-hidden="true" className="text-fg-3">·</span>
       <span>No sign-up</span>
