@@ -17,9 +17,9 @@ export function summary(t: Tool) {
 /** Compact tool cards: icon, name and one line. */
 export function ToolGrid({ tools }: { tools: Tool[] }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-4">
       {tools.map((t) => (
-        <li key={t.slug}>
+        <li key={t.slug} className="min-w-0">
           <Link href={`/${t.slug}`} className="flex h-full min-h-16 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors duration-[120ms] hover:border-line-strong hover:bg-sunken">
             <FileIcon format={toolIconFormat(t)} size={32} />
             <span className="min-w-0">

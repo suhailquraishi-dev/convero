@@ -39,13 +39,13 @@ export function FavouriteButton({ slug, title, variant = "icon", className }: { 
       }}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-fg-3 transition-colors duration-[120ms] hover:bg-sunken hover:text-fg",
-        variant === "icon" ? "size-8" : "h-9 px-3 text-sm font-semibold text-fg-2",
+        variant === "icon" ? "size-8" : "h-9 min-w-9 px-2.5 text-sm font-semibold text-fg-2 sm:px-3",
         on && "text-warn hover:text-warn",
         className,
       )}
     >
       <Star size={16} className={cn(on && "fill-current")} aria-hidden="true" />
-      {variant === "button" && (on ? "Favourite" : "Add to favourites")}
+      {variant === "button" && <span className="max-sm:sr-only">{on ? "Favourite" : "Add to favourites"}</span>}
     </button>
   );
 }
