@@ -4,6 +4,8 @@ import { CommandPaletteProvider } from "@/components/CommandPalette";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
+const ADSENSE_CLIENT = "ca-pub-9779361982539537";
+
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
@@ -24,6 +26,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${manrope.variable} antialiased`}>
+      <head>
+        {/* Google AdSense: site verification and ads. */}
+        <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`} crossOrigin="anonymous" />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"
