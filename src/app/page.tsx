@@ -4,6 +4,7 @@ import { Faq, HOME_FAQ, HowItWorks, Privacy, SectionHeading } from "@/components
 import { RecentTools, ToolGrid } from "@/components/ToolGrid";
 import { FileIcon, CATEGORY_FORMAT } from "@/components/FileIcon";
 import { Workspace } from "@/components/workspace/Workspace";
+import { HeroConversionAnimation } from "@/components/hero/HeroConversionAnimation";
 import { CATEGORIES } from "@/lib/formats";
 import { AVAILABLE_TOOLS, getTool, POPULAR, toolsForCategory } from "@/lib/registry";
 
@@ -19,16 +20,15 @@ export default function Home() {
     <PageShell>
       <section aria-labelledby="home-title" className="border-b border-line bg-sunken">
         <div className="container-page py-10 md:py-14">
-          <div className="flex flex-col gap-x-12 gap-y-4 lg:flex-row lg:items-end lg:justify-between">
-            <h1 id="home-title" className="max-w-[16ch] text-display-sm text-fg md:text-display">
+          <div className="flex flex-col gap-x-12 gap-y-5 lg:flex-row lg:items-center lg:justify-between">
+            <h1 id="home-title" className="max-w-[14ch] text-display-sm text-fg md:text-display">
               Convert files. Without complications.
             </h1>
-            <div className="lg:max-w-[44ch] lg:pb-1.5">
-              <p className="text-body text-fg-2 md:text-[1.0625rem] md:leading-7">
-                Convert, compress and edit images, PDFs, audio and data files in one place. {AVAILABLE_TOOLS.length} tools, no sign-up.
-              </p>
-            </div>
+            <HeroConversionAnimation className="lg:w-[520px]" />
           </div>
+          <p className="sr-only">
+            Convert, compress, merge and edit images, PDFs, audio and data files in your browser. {AVAILABLE_TOOLS.length} tools, no sign-up, and files are not uploaded.
+          </p>
           <div id="converter" className="mt-8 min-w-0 md:mt-10">
             <Workspace />
           </div>
