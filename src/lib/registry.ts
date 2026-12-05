@@ -44,6 +44,8 @@ export interface Tool {
   /** Optional runtime capability check (browser feature detection). */
   requires?: "webp-encode" | "audio-decode" | "pdfjs";
   faq?: { q: string; a: string }[];
+  /** Destination converters ("Convert to PNG"): any supported input, one fixed output. Not offered where a specific pair exists. */
+  destination?: boolean;
 }
 
 /* ------------------------------ settings ------------------------------ */
@@ -126,6 +128,30 @@ for (const [from, targets] of Object.entries({
   ico: ["png"],
 })) {
   for (const to of targets) imagePair(from, to);
+}
+
+/* Destination converters: the source is detected per file, the output is fixed. */
+for (const to of ["png", "jpg", "webp"]) {
+  const t = FORMATS[to];
+  tools.push({
+    slug: `convert-to-${to}`,
+    title: `Convert to ${t.label}`,
+    action: t.label,
+    kind: "convert",
+    category: "image",
+    inputs: IMAGE_INPUTS,
+    output: to,
+    mode: "each",
+    engine: "image",
+    op: "convert",
+    status: "available",
+    preset: { format: to },
+    settings: imageConvertSettings(to),
+    description: `Convert JPG, PNG, WebP, SVG, GIF, BMP, AVIF and ICO images to ${t.label}, several at once and in any mix. ${pairNote("png", to)}`,
+    maxSizeMB: 80,
+    requires: to === "webp" ? "webp-encode" : undefined,
+    destination: true,
+  });
 }
 
 tools.push(
@@ -475,6 +501,24 @@ for (const from of ["mp4", "webm", "mov"]) {
     requires: "audio-decode",
   });
 }
+tools.push({
+  slug: "convert-to-wav",
+  title: "Convert to WAV",
+  action: "WAV",
+  kind: "convert",
+  category: "audio",
+  inputs: [...AUDIO_INPUTS, "mp4", "webm", "mov"],
+  output: "wav",
+  mode: "each",
+  engine: "audio",
+  op: "wav",
+  status: "available",
+  settings: adv(audioSettings),
+  description: "Convert MP3, OGG, FLAC, M4A, AAC and WAV audio, or the soundtrack of MP4, WebM and MOV videos, to 16-bit WAV. Works when your browser can decode the codec.",
+  maxSizeMB: 300,
+  requires: "audio-decode",
+  destination: true,
+});
 tools.push(
   {
     slug: "trim-audio",
@@ -670,7 +714,58 @@ export const PLANNED_TOOLS = TOOLS.filter((t) => t.status !== "available");
 
 /** Tools that accept a single file of this format, used by the universal converter. */
 export function toolsForInput(format: string | null) {
-  return AVAILABLE_TOOLS.filter((t) => t.mode === "each" && (format ? t.inputs.includes(format) : false));
+  return AVAILABLE_TOOLS.filter((t) => t.mode === "each" && !t.destination && (format ? t.inputs.includes(format) : false));
+}
+
+/** The heading and search title of a tool page: "JPG to PNG Converter", "Compress image". */
+export function toolHeading(t: Tool) {
+  return t.kind === "convert" && t.slug.includes("-to-") && !t.destination && t.mode === "each" ? `${t.title} Converter` : t.title;
+}
+
+/**
+ * The label of a tool's run button: what will happen, not a generic "Convert".
+ * "Convert to PNG", "Convert 3 files to PNG", "Compress 2 images", "Extract audio to WAV".
+ */
+export function runLabel(t: Tool, count = 1) {
+  const n = count > 1 ? ` ${count} files` : "";
+  if (t.kind === "convert" && t.mode === "each" && FORMATS[t.output]) {
+    if (t.slug.startsWith("pdf-to-") && t.output !== "txt") return `Convert PDF${n} to ${FORMATS[t.output].label} images`;
+    if (["mp4", "webm", "mov"].some((f) => t.inputs[0] === f)) return `Extract audio${count > 1 ? ` from${n}` : ""} to WAV`;
+    return `Convert${n} to ${FORMATS[t.output].label}`;
+  }
+  const verbs: Record<string, string> = {
+    "compress-image": "Compress",
+    "resize-image": "Resize",
+    "crop-image": "Crop",
+    "rotate-image": "Rotate",
+    "flip-image": "Flip",
+    "remove-image-metadata": "Remove metadata from",
+    "split-pdf": "Split",
+    "rotate-pdf": "Rotate pages in",
+    "extract-pdf-pages": "Extract pages from",
+    "delete-pdf-pages": "Delete pages from",
+    "trim-audio": "Trim",
+    "extract-zip": "Extract",
+  };
+  const verb = verbs[t.slug];
+  if (t.slug === "json-formatter") return count > 1 ? `Format${n}` : "Format JSON";
+  if (!verb) return t.action;
+  const noun = t.category === "image" ? "image" : t.category === "pdf" ? "PDF" : t.category === "audio" ? "audio" : t.slug === "extract-zip" ? "ZIP" : "file";
+  if (count > 1) return `${verb} ${count} ${noun === "audio" ? "audio files" : noun === "image" ? "images" : `${noun}s`}`;
+  return `${verb} ${noun === "audio" ? "audio" : noun}`;
+}
+
+/** For a pair like jpg-to-png, the reverse tool if it exists and works. */
+export function reverseTool(t: Tool) {
+  const m = t.slug.match(/^([a-z0-9]+)-to-([a-z0-9]+)$/);
+  if (!m || t.destination) return undefined;
+  const r = getTool(`${m[2]}-to-${m[1]}`);
+  return r && r.status === "available" ? r : undefined;
+}
+
+/** Single-input to single-output pairs, for the source and destination selectors. */
+export function pairTools() {
+  return AVAILABLE_TOOLS.filter((t) => /^[a-z0-9]+-to-[a-z0-9]+$/.test(t.slug) && !t.destination && t.inputs.length === 1 && FORMATS[t.output]);
 }
 
 export function acceptsFormat(tool: Tool, format: string | null) {
@@ -703,4 +798,33 @@ export function isVisible(def: SettingDef, values: Settings) {
 /** Icon format for a tool: the output when it has one, else the first input. */
 export function toolIconFormat(t: Tool) {
   return t.output === "same" || t.output === "any" ? (t.inputs[0] === "any" ? "zip" : t.inputs[0]) : t.output;
+}
+
+/**
+ * Settings from a shared link (?width=1920&height=1080&fit=cover). Every value is checked against
+ * the tool's own definitions; unknown keys, out-of-range numbers, unknown options and free text
+ * (such as file names) are ignored, so a link can never carry personal data into the page.
+ */
+export function settingsFromQuery(tool: Tool, query: URLSearchParams): Settings {
+  const out: Settings = {};
+  for (const def of tool.settings) {
+    const raw = query.get(def.key);
+    if (raw === null || raw.length > 32) continue;
+    if (def.type === "range" || def.type === "number") {
+      const n = Number(raw);
+      if (!Number.isFinite(n)) continue;
+      const min = def.min ?? 0;
+      const max = def.max ?? 100000;
+      if (n < min || n > max) continue;
+      out[def.key] = n;
+    } else if (def.type === "select") {
+      if (def.options.some((o) => o.value === raw)) out[def.key] = raw;
+    } else if (def.type === "toggle") {
+      if (raw === "1" || raw === "true") out[def.key] = true;
+      else if (raw === "0" || raw === "false") out[def.key] = false;
+    } else if (def.type === "color") {
+      if (/^#?[0-9a-f]{6}$/i.test(raw)) out[def.key] = raw.startsWith("#") ? raw : `#${raw}`;
+    }
+  }
+  return out;
 }

@@ -216,11 +216,12 @@ export async function processImage(
   input: string | null,
   formatSetting: string,
   hooks: ProcessHooks,
-): Promise<{ blob: Blob; format: string; note?: string }> {
+): Promise<{ blob: Blob; format: string; note?: string; warning?: boolean }> {
   hooks.onProgress(null);
   const target = await resolveTarget(env, formatSetting, input);
   const canvas = render(env, source, w, h, settings, target);
   const notes: string[] = [];
+  let warning = false;
   if (input === "gif") notes.push("Only the first frame of an animated GIF is kept.");
 
   try {
@@ -232,7 +233,12 @@ export async function processImage(
     if (targetKB > 0) {
       const limit = targetKB * 1024;
       if (!lossy) {
-        notes.push("A target size needs JPG or WebP output, so it was not applied to PNG.");
+        warning = blob.size > limit;
+        notes.push(
+          warning
+            ? `A target size needs JPG or WebP output, so it was not applied to PNG. This PNG is ${formatBytes(blob.size)}, over the ${formatBytes(limit)} target.`
+            : "A target size needs JPG or WebP output, so it was not applied to PNG.",
+        );
       } else if (blob.size > limit) {
         // Binary search on quality for the largest quality that fits.
         let lo = 0.02;
@@ -253,6 +259,7 @@ export async function processImage(
         blob = best ?? (await encode(env, canvas, target, 0.02));
       }
       if (lossy) {
+        warning = blob.size > limit;
         notes.push(
           blob.size <= limit
             ? `Target of ${formatBytes(limit)} reached.`
@@ -261,7 +268,7 @@ export async function processImage(
       }
     }
     hooks.checkAborted();
-    return { blob, format: target, note: notes.join(" ") || undefined };
+    return { blob, format: target, note: notes.join(" ") || undefined, warning };
   } finally {
     release(canvas);
   }

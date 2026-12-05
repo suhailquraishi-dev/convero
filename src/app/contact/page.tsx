@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/Prose";
-import { CONTACT_EMAIL, ISSUES_URL } from "@/lib/site";
+import { CONTACT_EMAIL, ISSUES_URL, PRIVACY_EMAIL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Contact and support",
@@ -48,7 +48,14 @@ export default function Contact() {
       <h2>Privacy and legal questions</h2>
       <p>
         For questions about the <Link href="/privacy">privacy policy</Link>, <Link href="/cookies">cookie policy</Link> or{" "}
-        <Link href="/terms">terms of service</Link>, use the {CONTACT_EMAIL ? "email address" : "issue tracker"} above.
+        <Link href="/terms">terms of service</Link>, or to report a security problem,{" "}
+        {PRIVACY_EMAIL ? (
+          <>
+            email <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.
+          </>
+        ) : (
+          "use the issue tracker above, without including private details."
+        )}
       </p>
     </ProsePage>
   );

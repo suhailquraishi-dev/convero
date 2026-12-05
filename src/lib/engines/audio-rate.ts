@@ -69,3 +69,24 @@ export function sniffSampleRate(buf: ArrayBuffer): number | null {
   }
   return null;
 }
+
+/**
+ * Whether a video container has an audio track: false only when the container is recognised and
+ * clearly has none. Some browsers never settle decodeAudioData for a video without sound.
+ */
+export function hasAudioTrack(buf: ArrayBuffer): boolean {
+  const b = new Uint8Array(buf);
+  const span = 8 * 1024 * 1024;
+  // MP4, MOV, M4A: a "soun" handler marks an audio track.
+  if (b.length > 12 && String.fromCharCode(b[4], b[5], b[6], b[7]) === "ftyp") {
+    return find(b, "soun", 0, span) >= 0 || find(b, "soun", Math.max(0, b.length - span)) >= 0;
+  }
+  // WebM and Matroska: a CodecID element (0x86) whose value starts with "A_".
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) {
+    for (let i = 0; i < Math.min(b.length - 3, span); i++) {
+      if (b[i] === 0x86 && b[i + 2] === 0x41 && b[i + 3] === 0x5f) return true;
+    }
+    return false;
+  }
+  return true;
+}

@@ -14,7 +14,7 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: "progress"; value: number | null }
-  | { type: "done"; blob: Blob; format: string; note?: string }
+  | { type: "done"; blob: Blob; format: string; note?: string; warning?: boolean }
   | { type: "pdf-image"; bytes: Uint8Array; kind: "png" | "jpg"; w: number; h: number }
   | { type: "error"; message: string; user: boolean };
 

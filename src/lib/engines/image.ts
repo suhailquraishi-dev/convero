@@ -31,6 +31,9 @@ export function canUseImageWorker() {
 
 class WorkerUnavailable extends Error {}
 
+/** Longest a worker may go without reporting progress before it is stopped. */
+const WORKER_TIMEOUT_MS = 90_000;
+
 /** Runs one request in a fresh worker. Aborting terminates the worker. */
 function callWorker(req: WorkerRequest, signal: AbortSignal, onProgress: (v: number | null) => void, transfer: Transferable[] = []) {
   return new Promise<WorkerResponse>((resolve, reject) => {
@@ -45,17 +48,30 @@ function callWorker(req: WorkerRequest, signal: AbortSignal, onProgress: (v: num
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
       worker.terminate();
       fn();
     };
     const onAbort = () => finish(() => reject(new DOMException("Cancelled", "AbortError")));
+    // A stuck decoder or encoder must not hold the queue forever. The timer restarts on progress.
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => finish(() => reject(new UserError("This image took too long to process and was stopped. Try a smaller image."))),
+        WORKER_TIMEOUT_MS,
+      );
+    };
     if (signal.aborted) return onAbort();
     signal.addEventListener("abort", onAbort);
 
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       const msg = e.data;
-      if (msg.type === "progress") onProgress(msg.value);
+      if (msg.type === "progress") {
+        arm();
+        onProgress(msg.value);
+      }
       else if (msg.type === "error") finish(() => reject(msg.user ? new UserError(msg.message) : new Error(msg.message)));
       else finish(() => resolve(msg));
     };
@@ -64,6 +80,7 @@ function callWorker(req: WorkerRequest, signal: AbortSignal, onProgress: (v: num
       e.preventDefault();
       finish(() => reject(new WorkerUnavailable()));
     };
+    arm();
     worker.postMessage(req, transfer);
   });
 }
@@ -132,7 +149,7 @@ export async function runImage(tool: Tool, files: File[], settings: Settings, ct
   const formatSetting = String(settings.format ?? (tool.output === "same" ? "same" : tool.output));
   ctx.onProgress(null);
 
-  let res: { blob: Blob; format: string; note?: string } | null = null;
+  let res: { blob: Blob; format: string; note?: string; warning?: boolean } | null = null;
   if (canUseImageWorker()) {
     try {
       const { payload, transfer } = await workerInput(file, input);
@@ -158,7 +175,7 @@ export async function runImage(tool: Tool, files: File[], settings: Settings, ct
 
   const ext = FORMATS[res.format].extensions[0];
   const suffix = tool.kind === "edit" && input === res.format ? `-${tool.slug.split("-")[0]}` : "";
-  return { outputs: [{ blob: res.blob, name: `${baseName(file.name)}${suffix}.${ext}`, format: res.format }], note: res.note };
+  return { outputs: [{ blob: res.blob, name: `${baseName(file.name)}${suffix}.${ext}`, format: res.format }], note: res.note, warning: res.warning };
 }
 
 /** Converts any decodable image to PNG or JPEG bytes for embedding in a PDF. */

@@ -31,6 +31,8 @@ export interface Item {
   progress: number | null;
   error?: string;
   note?: string;
+  /** The result does not meet what was asked, e.g. a size target was missed. */
+  warning?: boolean;
   results: ResultFile[];
   previewUrl?: string;
   /** Over the size limit of the chosen tool's engine. */
@@ -45,6 +47,7 @@ export interface CombineJob {
   progress: number | null;
   error?: string;
   note?: string;
+  warning?: boolean;
   results: ResultFile[];
   inputBytes: number;
 }

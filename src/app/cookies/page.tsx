@@ -44,7 +44,7 @@ export default function Cookies() {
         </li>
       </ul>
 
-      <h2>Your choices</h2>
+      <h2 id="choices">Your choices</h2>
       <ul>
         <li>
           In the European Economic Area, the UK and Switzerland, Google&apos;s consent message asks for your choice before cookies are used for personalised ads.

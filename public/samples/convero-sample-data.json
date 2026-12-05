@@ -1,0 +1,4 @@
+[
+{"name":"Ada Lovelace","role":"Engineer","skills":["maths","poetry"],"active":true},
+{"name":"Grace Hopper","role":"Admiral","skills":["compilers"],"active":false}
+]
