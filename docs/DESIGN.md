@@ -4,14 +4,14 @@ Convero is a utility. The interface stays out of the way: white and neutral surf
 
 ## Typeface
 
-Geist, with Geist Mono for code, loaded with `next/font` (self-hosted, no layout shift). Manrope was used until Frontend Refinement Phase 2, which asked for Geist or Inter: Geist reads as a precise, product-grade utility face, has tabular figures, and its mono sibling keeps the JSON editor and previews in the same family. The wordmark is set in the same face, as before.
+Manrope, one family, loaded with `next/font`; code uses the system monospace. Geist was tried in Frontend Refinement Phase 2 and reverted at the owner's request: Manrope's open, round geometry matches the wordmark, and its weights read as intended.
 
 Numbers that change (sizes, percentages, counts, times) use `.tabular`. Sentence case everywhere; no uppercase labels.
 
 | Token | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
 | `text-hero` / `-md` / `-sm` | 68 / 52 / 40 px, 1.04 | 600 | Homepage H1 only |
-| `text-display` / `-sm` | 52 / 34 px | 600 | Large page titles (unused today) |
+| `text-display` / `-sm` | 52 / 34 px | 700 | Large page titles (unused today) |
 | `text-h1` / `-sm` | 38 / 30 px | 600 | Page titles |
 | `text-h2` / `-sm` | 26 / 22 px | 600 | Section titles |
 | `text-title` | 21 px | 600 | Component titles (uploader, dialogs) |

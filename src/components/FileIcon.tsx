@@ -108,7 +108,7 @@ export function FileIcon({
         fill="#ffffff"
         fontSize={text.length >= 4 ? 6.2 : 6.8}
         fontWeight={800}
-        fontFamily="var(--font-geist), system-ui, sans-serif"
+        fontFamily="var(--font-manrope), system-ui, sans-serif"
         letterSpacing="0.02em"
       >
         {text}
