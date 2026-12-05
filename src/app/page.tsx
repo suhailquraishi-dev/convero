@@ -24,7 +24,7 @@ export default function Home() {
             <h1 id="home-title" className="max-w-[14ch] text-display-sm text-fg md:text-display">
               Convert files. Without complications.
             </h1>
-            <HeroConversionAnimation className="lg:w-[520px]" />
+            <HeroConversionAnimation className="lg:w-[460px] lg:shrink-0 xl:w-[520px]" />
           </div>
           <p className="sr-only">
             Convert, compress, merge and edit images, PDFs, audio and data files in your browser. {AVAILABLE_TOOLS.length} tools, no sign-up, and files are not uploaded.

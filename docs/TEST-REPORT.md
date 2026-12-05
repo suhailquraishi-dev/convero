@@ -84,3 +84,30 @@ Date: 4 December 2026. Browser: Chromium (Playwright), against `next dev`. Fixtu
 | axe on merge, ZIP selection, crop and editor views, plus 14 pages | 0 violations |
 | Overflow at 9 widths on 14 pages | None |
 | Full regression | Pass. The test script now waits 0.5 s between downloads, because headless Chromium drops the 11th download when they are fired within milliseconds |
+
+## Phase 3 (5 December 2026)
+
+Everything below was run against the dev server on branch `redesign` with Playwright and Chromium. Nothing was tested on Safari, Firefox or real mobile devices.
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `next build` | Pass |
+| Overflow on 14 pages at 320, 375, 390, 430, 768, 1024, 1280, 1440, 1920 px | None |
+| axe on 14 pages, plus Tools menu, palette, queue, picker and results states | 0 violations (states measured after animations settle) |
+| Full conversion regression (both suites) and assist, editor and mobile checks | Pass, no page errors |
+| Hero: cumulative layout shift over 7 s | 0.000006 |
+| Hero: size | 288 by 104 at 320 px, 460 by 132 at 1024 px, 520 by 132 at 1440 px |
+| Hero: reduced motion | Still frame, no animation, no pause button |
+| Hero: Pause button, scrolled off screen | Paused in both cases; button label switches to Play |
+| Hero: scenes | Only registry tools that are available; every pair checked by `validScenes()` |
+| Search: "make image smaller" | Compress image, Resize image |
+| Search: "remove location from photo", "merge pdfs", "shrink pictures", "excel to json" | Remove image metadata, Merge PDF, Compress image, CSV to JSON first |
+| Search: "reduce pdf size" | No result (PDF compression is not offered, so nothing is suggested) |
+| Continue: PNG to JPG result, Continue, Compress image | Lands on Compress image with the JPG ready, compresses 310 KB to 253 KB, no upload |
+| Too large: 151 MB PNG in the universal converter | "Too large" badge and a plain message; other files unaffected |
+| Long file name at 375 px | Middle truncation keeps "ion 3.png"; the full name is read by screen readers |
+| `/tools/video` | 404, not in the sitemap |
+
+A recording of the homepage animation is in `docs/media/hero-animation.mp4`.
+
+Not tested: real memory exhaustion near the size limits (the limits are conservative estimates, not measured per device), touch gestures on real phones, and screen reader output beyond the accessibility tree.

@@ -85,3 +85,23 @@ Status key: **Fixed**, **Partly fixed**, **Open** with a reason. Updated 5 Decem
 
 - Dark mode: the site has never had a theme switch, and the brief says not to add unnecessary features. Tokens are semantic so a dark theme can be added later.
 - Accounts and pricing: not built, so no buttons for them.
+
+## Phase 3 audit (5 December 2026)
+
+Live site (main at cfa8d7d) checked again with Playwright at 9 widths and axe on 14 pages: no overflow and 0 violations, so this round was about design quality and honesty rather than defects. Before and after screenshots are in `docs/media/phase3/`.
+
+| # | Issue | Status |
+| --- | --- | --- |
+| P3.1 | The hero was a headline beside a paragraph: nothing showed what the product does | **Fixed**: `HeroConversionAnimation` replaces the visible paragraph (kept as visually hidden text) |
+| P3.2 | File icons were a plain page with a small label, hard to tell apart at 24 px | **Fixed**: new `FileIcon` family with family glyphs, tinted fold and an overhanging extension band |
+| P3.3 | The directory mixed planned tools into category lists, and listed empty categories (Video, Documents, Fonts) in the filter | **Fixed**: lists show working tools only; planned tools are in a separate, unlinked "Coming later" section |
+| P3.4 | `/tools/video`, `/tools/document` and `/tools/font` were thin pages with no working tools | **Fixed**: only categories with working tools are generated; the rest return 404 and are not in the sitemap |
+| P3.5 | Category filter row scrolled sideways at around 900 px | **Fixed**: the row wraps |
+| P3.6 | Search did not understand phrasing such as "make image smaller" or "remove location from photo" | **Fixed**: stop words, plural handling and either-or synonyms (smaller finds compress and resize) |
+| P3.7 | A result could not be used in another tool without downloading and uploading it again | **Fixed**: "Continue" on every result lists the tools that accept it and hands the file over in memory |
+| P3.8 | Files far beyond what a browser tab can hold failed late, with a generic error | **Fixed**: per-engine size limits checked when the file is added or its tool changes, with a "Too large" state and a plain explanation |
+| P3.9 | Long file names lost their extension to the ellipsis | **Fixed**: names truncate in the middle and keep the end and extension |
+| P3.10 | The output picker was cramped to "T…" at 375 px | **Fixed**: shows the format alone on narrow screens |
+| P3.11 | Finished files gave no visual confirmation beyond a colour change | **Fixed**: the Done badge settles in 220 ms (off with reduced motion) |
+
+Not changed on purpose: no ads or plans were added; HEIC and MP3 output remain planned and are not shown as available anywhere.

@@ -60,11 +60,62 @@ One red primary action per view. In the workspace, Convert is primary until ever
 
 ## Icons
 
-Lucide, default stroke, at 14 to 16 px inline, 18 to 20 px in buttons and headers, 24 to 28 px for feature icons. Format icons come from `FileIcon` at 24, 28, 32 or 40 px.
+Lucide, default stroke, at 14 to 16 px inline, 18 to 20 px in buttons and headers, 24 to 28 px for feature icons.
+
+### File icon family (`FileIcon`)
+
+One custom family for every file in the product: tool cards, the directory, search results, the format picker, queue rows, results and the hero animation. Each icon is the same document silhouette with:
+
+- a soft drop edge and a folded corner tinted in the family colour,
+- a small glyph for the family (mountain for images, text lines for PDF and documents, bars for audio, play for video, zipper for archives, `</>` for code, "Aa" for fonts),
+- the extension on a band that overhangs the left edge, so the format is readable at 24 px.
+
+| Family | Colour |
+| --- | --- |
+| Image | `#d9480f` |
+| PDF | `#e60023` (red only here, by convention) |
+| Audio | `#6d3fd6` |
+| Video | `#1f5fd6` |
+| Documents | `#1971c2` |
+| Developer | `#0b7d56` |
+| Archives | `#946200` |
+| Fonts | `#3f3f46` |
+
+Use at 24, 32, 40 or 48 px (or `size="100%"` inside a sized box). Icons are decorative and always sit beside the format name in text.
 
 ## Motion
 
-Hover and colour changes 120 ms, menus and popovers 160 ms, dialogs and sheets 200 ms, new queue rows 200 ms. Nothing floats, loops or animates on its own except progress indicators. `prefers-reduced-motion` turns all of it off.
+| What | Duration | Easing |
+| --- | --- | --- |
+| Hover, colour | 120 ms | ease |
+| Menus, popovers | 160 ms | ease-out |
+| Dialogs, sheets, new queue rows | 200 ms | ease-out |
+| Success ("Done" badge settles) | 220 ms | `cubic-bezier(.34,1.56,.64,1)` |
+| Hero file movement | 950 ms | `cubic-bezier(.65,0,.35,1)` |
+
+Apart from progress indicators, the hero animation is the only thing that moves on its own. `prefers-reduced-motion` turns all motion off; the hero then shows one still frame.
+
+## Hero conversion animation
+
+`src/components/hero/HeroConversionAnimation.tsx`, driven by `src/components/hero/scenes.ts`.
+
+Files of several kinds arrive on the left, move into the Convero mark and come out converted on the right. Four scenes loop in about 12.6 s (three beats of 1.05 s each):
+
+1. PNG, SVG, JPG become JPG, PNG, WebP (Convert)
+2. Two PDFs become one (Merge)
+3. A large JPG becomes a smaller JPG (Compress)
+4. MP3 to WAV and CSV to JSON (Convert)
+
+Rules:
+
+- **Only real tools.** `validScenes()` drops any scene whose tool is not available in the registry and checks every input/output pair. HEIC and MP3 output never appear. Add scenes to `HERO_SCENES` (spare ones are in `EXTRA_SCENES`) as engines ship.
+- **The mark is the official symbol**, never redrawn, never spun. It gets a short press (scale 0.88) and a ring that draws once as files enter.
+- **Every held frame tells the truth.** A scene's inputs and outputs never share the stage with another scene's files; the first frame shows scene 1's inputs and outputs together so a still screenshot reads correctly.
+- **No layout shift.** The box is a fixed 104 px (mobile) or 132 px (640 px and up) and is laid out with container query units, so the server HTML is already in position before JavaScript runs.
+- **Pauses** when less than 20% is on screen, when the tab is hidden, and with the Pause button (outside the decorative region, keyboard reachable). Reduced motion: still frame, no button.
+- **Hidden from assistive technology** (`aria-hidden`). The page has the same information as text (a visually hidden summary under the heading, plus metadata).
+
+Explorations: three directions were built at `/lab` (noindex, not in the sitemap): A, a mixed stream through the mark (chosen); B, one file at a time with labelled pairs (clear but too narrow to show range); C, batches (close to A but busier). A recording of the final loop is in `docs/media/hero-animation.mp4`.
 
 ## Brand assets
 
