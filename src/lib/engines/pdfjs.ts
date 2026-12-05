@@ -11,6 +11,17 @@ async function pdfjs() {
   return mod;
 }
 
+/**
+ * Load PDF.js and start its worker ahead of use. The worker is kept as a
+ * shared port, so later documents need no network (offline support).
+ */
+export async function warmPdfjs() {
+  const mod = await pdfjs();
+  if (!mod.GlobalWorkerOptions.workerPort && typeof Worker !== "undefined") {
+    mod.GlobalWorkerOptions.workerPort = new Worker("/pdf.worker.min.mjs", { type: "module" });
+  }
+}
+
 async function open(file: File) {
   const lib = await pdfjs();
   const data = new Uint8Array(await file.arrayBuffer());

@@ -36,8 +36,36 @@ export async function runTool(tool: Tool, files: File[], settings: Settings, ctx
   }
 }
 
+/**
+ * Load a tool's engine ahead of use, so it also works if the connection drops
+ * after the page has loaded. Called when the browser is idle on tool pages, and
+ * as soon as the universal converter knows which tool a file needs.
+ */
+const warmed = new Set<string>();
+export function warmEngine(tool: Tool | undefined) {
+  if (!tool || tool.status !== "available" || warmed.has(tool.engine)) return;
+  warmed.add(tool.engine);
+  const loaders: Record<string, () => Promise<unknown>> = {
+    image: () => import("./image"),
+    pdf: () => import("./pdf").then((m) => m.warmPdf()),
+    pdfjs: () => import("./pdfjs").then((m) => m.warmPdfjs()),
+    data: () => import("./data"),
+    zip: () => import("./zip").then((m) => m.warmZip()),
+    audio: () => import("./audio"),
+  };
+  (loaders[tool.engine]?.() ?? Promise.resolve()).catch(() => warmed.delete(tool.engine));
+}
+
+function isLoadFailure(e: unknown) {
+  const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /ChunkLoadError|Loading chunk|dynamically imported module|Failed to fetch|NetworkError|importScripts/i.test(text);
+}
+
 export function describeError(e: unknown): string {
   if (e instanceof UserError) return e.message;
+  if (isLoadFailure(e) || (typeof navigator !== "undefined" && !navigator.onLine)) {
+    return "This tool had not finished loading when the connection dropped. Reconnect and try again; your files are still here.";
+  }
   if (e instanceof DOMException && e.name === "AbortError") return "Cancelled.";
   if (e instanceof RangeError || (e instanceof Error && /memory|allocation/i.test(e.message))) {
     return "This device ran out of memory for this file. Try a smaller file or close other tabs.";

@@ -3,6 +3,11 @@ import type { Settings, Tool } from "../registry";
 import { safeFileName, throwIfAborted, UserError } from "../utils";
 import type { Output, RunContext, RunResult } from "./types";
 
+/** Load JSZip ahead of use (offline support). */
+export async function warmZip() {
+  await import("jszip");
+}
+
 export async function buildZip(items: { name: string; blob: Blob }[], level = 6, onProgress?: (f: number) => void) {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();

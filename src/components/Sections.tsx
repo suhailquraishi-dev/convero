@@ -44,7 +44,7 @@ export function Privacy() {
   const points = [
     { icon: Lock, title: "No uploads", text: "Every available tool runs inside your browser. Files are never sent to a server." },
     { icon: Eye, title: "No account, no tracking of files", text: "There is nothing to sign up for, and Convero never sees file names or contents." },
-    { icon: WifiOff, title: "Works offline once loaded", text: "After the page has loaded, tools keep working without a connection." },
+    { icon: WifiOff, title: "Keeps working offline", text: "Once a tool page has loaded, it converts without a connection. On the homepage, a tool is ready once your file is added." },
   ];
   return (
     <section aria-labelledby="privacy-title" className="dark-surface rounded-xl bg-ink px-6 py-10 text-on-dark sm:px-10 md:py-12">

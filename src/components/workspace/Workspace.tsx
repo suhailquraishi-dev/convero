@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { detectFile } from "@/lib/detect";
-import { FORMATS, IMAGE_INPUTS } from "@/lib/formats";
+import { CATEGORIES, FORMATS, IMAGE_INPUTS } from "@/lib/formats";
 import {
   acceptAttribute,
   acceptsFormat,
@@ -36,7 +36,7 @@ import {
   toolsForInput,
 } from "@/lib/registry";
 import { handoff, takeHandoff } from "@/lib/handoff";
-import { describeError, runTool } from "@/lib/engines";
+import { describeError, runTool, warmEngine } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
@@ -250,6 +250,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
           const preferred = det.format ? DEFAULT_TARGET[det.format] : undefined;
           const chosen =
             candidates.find((t) => t.slug === preferred) ?? candidates[0];
+          // Start loading what this file will need now, while the connection is there.
+          warmEngine(chosen);
+          warmEngine(getTool("create-zip"));
+          if (det.format === "pdf") warmEngine(getTool("merge-pdf"));
           const soon = det.format
             ? TOOLS.find(
                 (t) => t.status === "soon" && t.inputs.includes(det.format!),
@@ -280,6 +284,21 @@ export function Workspace({ tool }: { tool?: Tool }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tool, update],
   );
+
+  // Load this page's engine while the browser is idle, so the tool still works if the connection drops.
+  useEffect(() => {
+    if (!tool) return;
+    const warm = () => {
+      warmEngine(tool);
+      warmEngine(getTool("create-zip"));
+    };
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 1500);
+    return () => clearTimeout(id);
+  }, [tool]);
 
   // Files handed over from another tool's result ("Continue with"): no re-upload, nothing stored.
   useEffect(() => {
@@ -707,6 +726,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const accept = tool ? acceptAttribute(tool) : undefined;
   const empty = items.length === 0;
+  const allDone =
+    !empty &&
+    items.every((i) => i.status === "completed") &&
+    (!combine || combine.status === "completed");
   // The drop zone is the whole empty workspace (not the editor tab of developer tools).
   const showDrop = empty && !(hasEditor && mode === "editor");
 
@@ -715,13 +738,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
       aria-label={tool ? `${tool.title} workspace` : "File converter"}
       className={cn(
         "relative rounded-xl bg-surface text-fg transition-[border-color,background-color,box-shadow] duration-150",
-        !showDrop
-          ? "border border-line"
-          : dragging === "valid"
-            ? "border-[1.5px] border-dashed border-brand bg-brand-subtle shadow-[0_0_0_4px_rgb(230_0_35/0.08)]"
-            : dragging === "invalid"
-              ? "border-[1.5px] border-dashed border-warn/60 bg-warn-soft/50"
-              : "border-[1.5px] border-dashed border-line-strong shadow-[0_1px_2px_rgb(17_17_17/0.04)] hover:border-fg/35",
+        showDrop
+          ? "border border-line p-2 shadow-[0_1px_2px_rgb(17_17_17/0.04),0_12px_32px_-20px_rgb(17_17_17/0.18)] sm:p-2.5"
+          : "border border-line",
       )}
     >
       <input
@@ -794,68 +813,11 @@ export function Workspace({ tool }: { tool?: Tool }) {
           onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))}
         />
       ) : empty ? (
-        <div
-          onClick={(e) => {
-            if ((e.target as HTMLElement).closest("button")) return;
-            inputRef.current?.click();
-          }}
-          className="flex min-h-[208px] cursor-pointer flex-col items-center justify-center px-6 py-6 text-center sm:min-h-[220px] sm:px-8"
-        >
-          <span
-            key={dragging || "idle"}
-            className={cn(
-              "grid size-10 place-items-center rounded-full transition-colors duration-150",
-              dragging === "valid"
-                ? "bg-brand text-white motion-safe:animate-[nudge_700ms_cubic-bezier(.3,0,.3,1)_2]"
-                : dragging === "invalid"
-                  ? "bg-surface text-warn"
-                  : "bg-brand-subtle text-brand",
-            )}
-            aria-hidden="true"
-          >
-            {dragging === "invalid" ? (
-              <Ban size={20} />
-            ) : (
-              <ArrowUp size={20} strokeWidth={2.25} />
-            )}
-          </span>
-          <h2
-            className="mt-3 text-[1.3125rem] font-semibold leading-7 tracking-[-0.01em] text-fg"
-            aria-live="polite"
-          >
-            {dragging === "valid"
-              ? "Release to add files"
-              : dragging === "invalid"
-                ? "These files can't be used here"
-                : "Drop your files here"}
-          </h2>
-          {dragging === "invalid" && tool ? (
-            <p className="mt-1 text-sm text-fg-2">
-              {tool.title} takes{" "}
-              {tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files.
-            </p>
-          ) : (
-            <>
-              <Button
-                variant="primary"
-                className="mt-4 h-[50px] min-w-44 rounded-btn px-7 text-base"
-                onClick={() => inputRef.current?.click()}
-                tabIndex={dragging ? -1 : undefined}
-              >
-                Choose files
-              </Button>
-              <p className="mt-3 text-sm text-fg-2">
-                or paste from your clipboard
-                <span className="text-fg-3">
-                  {" · "}
-                  {tool
-                    ? `${tool.inputs.includes("any") ? "Any file" : tool.inputs.map((f) => FORMATS[f]?.label).join(", ")}, up to ${tool.maxSizeMB} MB`
-                    : "Images, PDF, audio, CSV, JSON, ZIP"}
-                </span>
-              </p>
-            </>
-          )}
-        </div>
+        <DropTarget
+          tool={tool}
+          dragging={dragging}
+          onPick={() => inputRef.current?.click()}
+        />
       ) : (
         <div>
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
@@ -889,7 +851,13 @@ export function Workspace({ tool }: { tool?: Tool }) {
               <Plus size={16} aria-hidden="true" /> Add files
             </Button>
             <Button variant="ghost" onClick={clearAll}>
-              Clear all
+              {allDone ? (
+                <>
+                  <RefreshCw size={15} aria-hidden="true" /> Convert another file
+                </>
+              ) : (
+                "Clear all"
+              )}
             </Button>
           </div>
 
@@ -931,6 +899,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                 orderable={!!tool && tool.mode === "combine"}
                 onTool={(slug) => {
                   const t = getTool(slug);
+                  warmEngine(t);
                   update(it.id, (cur) => {
                     revokeAll(cur.results);
                     // A different engine has a different size limit (a ZIP can hold what audio cannot decode).
@@ -1747,6 +1716,166 @@ function CombineCard({
           onDownloadMany={onDownloadMany}
         />
       )}
+    </div>
+  );
+}
+
+const subscribeNothing = () => () => {};
+
+/** Paste shortcut for this platform, or null until known (and on touch screens, where it is hidden). */
+function usePasteKey() {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () =>
+      /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+        ? "⌘ V"
+        : "Ctrl + V",
+    () => null,
+  );
+}
+
+/** Formats the site can read, grouped by category, from the tools that are live. */
+function supportedFormats() {
+  const seen = new Set<string>();
+  AVAILABLE_TOOLS.forEach((t) => t.inputs.forEach((f) => FORMATS[f] && seen.add(f)));
+  const groups = new Map<string, string[]>();
+  Object.values(FORMATS).forEach((f) => {
+    if (!seen.has(f.id)) return;
+    const label = CATEGORIES.find((c) => c.id === f.category)?.label ?? f.category;
+    groups.set(label, [...(groups.get(label) ?? []), f.label]);
+  });
+  return [...groups.entries()];
+}
+
+function FormatsDisclosure({ tool }: { tool?: Tool }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const groups = useMemo(() => (open ? supportedFormats() : []), [open]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  if (tool)
+    return (
+      <span>
+        {tool.inputs.includes("any") ? "Any file" : tool.inputs.map((f) => FORMATS[f]?.label).join(", ")}, up to {tool.maxSizeMB} MB
+      </span>
+    );
+  return (
+    <span ref={ref} data-no-pick className="relative inline-block">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="supported-formats"
+        onClick={() => setOpen((o) => !o)}
+        className="rounded-sm font-semibold text-fg-2 underline decoration-line-strong underline-offset-[3px] hover:text-fg hover:decoration-fg-3"
+      >
+        Supported formats
+      </button>
+      {open && (
+        <span
+          id="supported-formats"
+          className="absolute left-1/2 top-full z-40 mt-2 w-[min(320px,calc(100vw-48px))] -translate-x-1/2 cursor-auto rounded-lg border border-line bg-surface p-4 text-left shadow-pop animate-pop-in md:left-0 md:translate-x-0"
+        >
+          {groups.map(([label, list]) => (
+            <span key={label} className="mb-2.5 block">
+              <span className="block text-meta font-semibold text-fg">{label}</span>
+              <span className="block text-meta text-fg-2">{list.join(", ")}</span>
+            </span>
+          ))}
+          <Link href="/tools" className="mt-3 inline-block text-meta font-semibold text-fg underline underline-offset-[3px]">
+            See all tools
+          </Link>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The empty uploader: a defined target inside a quiet surface. Click anywhere to choose files. */
+function DropTarget({
+  tool,
+  dragging,
+  onPick,
+}: {
+  tool?: Tool;
+  dragging: false | "valid" | "invalid";
+  onPick: () => void;
+}) {
+  const pasteKey = usePasteKey();
+  return (
+    <div
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("button, a, [data-no-pick]")) return;
+        onPick();
+      }}
+      className={cn(
+        "flex min-h-[200px] cursor-pointer flex-col items-center justify-center gap-5 rounded-[10px] border-[1.5px] border-dashed px-5 py-6 text-center transition-[border-color,background-color,box-shadow] duration-150 md:min-h-[176px] md:flex-row md:gap-6 md:px-8 md:text-left",
+        dragging === "valid"
+          ? "border-brand bg-brand-subtle shadow-[0_0_0_4px_rgb(230_0_35/0.08)]"
+          : dragging === "invalid"
+            ? "border-warn/60 bg-warn-soft/50"
+            : "border-line-strong bg-sunken/40 hover:border-fg/35 hover:bg-sunken/70",
+      )}
+    >
+      <span
+        key={dragging || "idle"}
+        className={cn(
+          "grid size-14 shrink-0 place-items-center rounded-xl transition-colors duration-150",
+          dragging === "valid"
+            ? "bg-brand text-white motion-safe:animate-[nudge_700ms_cubic-bezier(.3,0,.3,1)_2]"
+            : dragging === "invalid"
+              ? "bg-surface text-warn"
+              : "border border-line bg-surface text-brand shadow-[0_1px_2px_rgb(17_17_17/0.05)]",
+        )}
+        aria-hidden="true"
+      >
+        {dragging === "invalid" ? <Ban size={24} /> : <ArrowUp size={24} strokeWidth={2.25} />}
+      </span>
+      <div className="min-w-0 md:flex-1">
+        <h2 className="text-[1.3125rem] font-semibold leading-7 tracking-[-0.01em] text-fg" aria-live="polite">
+          {dragging === "valid"
+            ? "Release to add your files"
+            : dragging === "invalid"
+              ? "These files can't be used here"
+              : "Drop your files here"}
+        </h2>
+        <p className="mt-1 text-sm text-fg-2">
+          {dragging === "invalid" && tool ? (
+            <>
+              {tool.title} takes {tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files.
+            </>
+          ) : tool ? (
+            <FormatsDisclosure tool={tool} />
+          ) : (
+            <>
+              Images, PDFs, audio and more. <FormatsDisclosure />
+            </>
+          )}
+        </p>
+      </div>
+      <div className={cn("flex flex-col items-center gap-2.5", dragging && "invisible")}>
+        <Button variant="primary" className="h-[52px] min-w-48 rounded-btn px-7 text-base" onClick={onPick} tabIndex={dragging ? -1 : undefined}>
+          <Upload size={18} aria-hidden="true" /> Choose files
+        </Button>
+        <p className="text-meta text-fg-3 [@media(pointer:coarse)]:hidden">
+          Or paste files from your clipboard
+          {pasteKey && (
+            <>
+              {" "}
+              <kbd className="rounded border border-line bg-surface px-1 py-px font-sans text-[12px] font-semibold text-fg-2">{pasteKey}</kbd>
+            </>
+          )}
+        </p>
+      </div>
     </div>
   );
 }

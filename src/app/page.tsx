@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Lock, UserRoundCheck, Wrench } from "lucide-react";
+import { Lock } from "lucide-react";
 import { PageShell } from "@/components/Hero";
 import {
   Faq,
@@ -17,39 +17,23 @@ import {
   AVAILABLE_TOOLS,
   getTool,
   POPULAR,
-  toolIconFormat,
   toolsForCategory,
 } from "@/lib/registry";
 
-const SHORTCUTS = [
-  "png-to-jpg",
-  "compress-image",
-  "merge-pdf",
-  "pdf-to-jpg",
-  "mp3-to-wav",
-]
-  .map((s) => getTool(s)!)
-  .filter((t) => t.status === "available");
-
 /** One quiet line under the uploader: what is true for every tool on the site. */
-function HeroTrust({ tools }: { tools: number }) {
-  const items = [
-    {
-      icon: <Lock size={14} aria-hidden="true" />,
-      text: "Files stay on your device",
-    },
-    {
-      icon: <UserRoundCheck size={14} aria-hidden="true" />,
-      text: "No sign-up",
-    },
-    { icon: <Wrench size={14} aria-hidden="true" />, text: `${tools} tools` },
-  ];
+function HeroTrust() {
+  const items = ["No uploads", "No sign-up", "Processed on your device"];
   return (
-    <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-meta text-fg-2">
-      {items.map((i) => (
-        <li key={i.text} className="inline-flex items-center gap-1.5">
-          <span className="text-fg-3">{i.icon}</span>
-          {i.text}
+    <ul className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-meta text-fg-2 lg:justify-start">
+      {items.map((t, i) => (
+        <li key={t} className="inline-flex items-center gap-2">
+          {i > 0 && (
+            <span aria-hidden="true" className="text-fg-3">
+              ·
+            </span>
+          )}
+          {i === 0 && <Lock size={13} aria-hidden="true" className="text-fg-3" />}
+          {t}
         </li>
       ))}
     </ul>
@@ -74,50 +58,28 @@ export default function Home() {
   };
   return (
     <PageShell>
-      <section
-        aria-labelledby="home-title"
-        className="border-b border-line bg-sunken"
-      >
-        <div className="container-page pb-10 pt-9 md:pb-12 md:pt-12">
-          <div className="mx-auto max-w-[840px]">
-            <div className="text-center">
-              <h1
-                id="home-title"
-                className="text-balance text-[2.125rem] font-bold leading-[1.05] tracking-[-0.035em] text-fg md:text-[3.375rem]"
-              >
-                Your files. Transformed.
-              </h1>
-              <p className="mt-3 text-[15px] leading-6 text-fg-2 md:text-base">
-                Convert, compress and edit images, PDFs, audio and data. All in
-                your browser.
-              </p>
-              <p className="sr-only">
-                {AVAILABLE_TOOLS.length} tools for images, PDFs, audio, data
-                files and ZIP archives. They run on your device, so your files
-                are not uploaded, and there is no sign-up.
-              </p>
-            </div>
-            <HeroConversionAnimation className="max-w-[600px] pt-5 md:pt-6" />
-            <div id="converter" className="mt-5 min-w-0 md:mt-6">
-              <Workspace />
-            </div>
-            <HeroTrust tools={AVAILABLE_TOOLS.length} />
-            <nav
-              aria-label="Popular conversions"
-              className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
+      <section aria-labelledby="home-title" className="border-b border-line bg-sunken">
+        <div className="container-page grid gap-x-10 pb-10 pt-8 [grid-template-areas:'text'_'upload'_'trust'_'anim'] md:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-12 lg:pt-10 lg:[grid-template-areas:'text_anim'_'upload_upload'_'trust_trust']">
+          <div className="text-center [grid-area:text] lg:self-center lg:py-4 lg:text-left">
+            <p className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-meta font-semibold text-fg-2">
+              {AVAILABLE_TOOLS.length} tools. One workspace.
+            </p>
+            <h1
+              id="home-title"
+              className="mt-4 text-balance text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.04em] text-fg sm:text-[3.25rem] lg:text-[4.25rem]"
             >
-              <span className="mr-1 text-meta text-fg-3">Popular:</span>
-              {SHORTCUTS.map((t) => (
-                <Link
-                  key={t.slug}
-                  href={`/${t.slug}`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface pl-1.5 pr-3 text-meta font-semibold text-fg-2 transition-colors duration-[120ms] hover:border-line-strong hover:text-fg"
-                >
-                  <FileIcon format={toolIconFormat(t)} size={20} />
-                  {t.title}
-                </Link>
-              ))}
-            </nav>
+              Any file. <span className="lg:block">The right format.</span>
+            </h1>
+            <p className="mx-auto mt-4 max-w-[34rem] text-[17px] leading-[1.55] text-fg-2 sm:text-lg lg:mx-0">
+              Convert, compress and edit images, PDFs, audio and more, directly in your browser.
+            </p>
+          </div>
+          <HeroConversionAnimation className="mt-8 [grid-area:anim] lg:mt-0 lg:self-center" />
+          <div id="converter" className="mt-6 min-w-0 [grid-area:upload] lg:mt-8">
+            <Workspace />
+          </div>
+          <div className="mt-4 [grid-area:trust]">
+            <HeroTrust />
           </div>
         </div>
       </section>

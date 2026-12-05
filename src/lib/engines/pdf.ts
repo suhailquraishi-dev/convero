@@ -8,6 +8,11 @@ async function lib() {
   return import("pdf-lib");
 }
 
+/** Load pdf-lib ahead of use (offline support). */
+export async function warmPdf() {
+  await lib();
+}
+
 async function load(file: File): Promise<PDFDocumentType> {
   const { PDFDocument } = await lib();
   const bytes = await file.arrayBuffer();
