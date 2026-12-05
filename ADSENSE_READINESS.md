@@ -149,3 +149,11 @@ What was actually run on this branch:
 7. Set up Search Console and submit the sitemap.
 8. In AdSense: add the site, verify (meta tag, or `NEXT_PUBLIC_ADSENSE_SCRIPT=head` if required), publish the consent message, keep Auto ads off, request review.
 9. After approval: create the two ad units, set the slot env vars and `NEXT_PUBLIC_ADS=1`, redeploy, and check that ads appear only on the allowed routes.
+
+## Update, 5 December 2026 (branch `final-launch-readiness`)
+
+- **Kill switch verified.** A build with `NEXT_PUBLIC_ADSENSE_SCRIPT=0` serves no AdSense script, no ad units and no consent link on `/`, `/jpg-to-png` and `/privacy`. The verification meta tag stays. [verified]
+- **Consent choices.** A footer button, "Privacy and cookie choices", reopens Google's consent message (`googlefc.showRevocationMessage`). Where no message is loaded, it falls back to the cookie policy's "Your choices" section. It is shown only when the ad script can load. [verified fallback; the Google message itself needs the dashboard setup]
+- **Privacy email.** `NEXT_PUBLIC_PRIVACY_EMAIL` (falls back to `NEXT_PUBLIC_CONTACT_EMAIL`) is shown on the Contact page for privacy, security and legal questions. No address is hardcoded.
+- **Cost of head mode measured.** With mobile throttling, it adds about 290 KB of JS and about 150 to 190 ms of blocking time on every page, including policy pages. Use `auto` after approval. See `PERFORMANCE_REPORT.md`.
+- **Script isolation.** Ads run in the same origin as the converter. See `SECURITY_REVIEW.md` for the options; do not claim that third-party scripts cannot access files.
