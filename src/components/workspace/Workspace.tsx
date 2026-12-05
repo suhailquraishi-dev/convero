@@ -27,6 +27,7 @@ import { CATEGORIES, FORMATS, IMAGE_INPUTS } from "@/lib/formats";
 import {
   acceptAttribute,
   acceptsFormat,
+  settingsFromQuery,
   AVAILABLE_TOOLS,
   defaultSettings,
   getTool,
@@ -37,6 +38,8 @@ import {
   toolsForInput,
 } from "@/lib/registry";
 import { handoff, takeHandoff } from "@/lib/handoff";
+import { loadSamples, samplesFor } from "@/lib/samples";
+import { sizeRange, track } from "@/lib/analytics";
 import { describeError, runTool, warmEngine } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
@@ -301,6 +304,17 @@ export function Workspace({ tool }: { tool?: Tool }) {
     return () => clearTimeout(id);
   }, [tool]);
 
+  // Settings from a shared link, validated against this tool. Applied after hydration so the
+  // server HTML (default settings) and the first client render match.
+  useEffect(() => {
+    if (!tool) return;
+    const fromLink = settingsFromQuery(tool, new URLSearchParams(window.location.search));
+    if (!Object.keys(fromLink).length) return;
+    // Deferred one frame: reading the URL is an external source, the update is not part of this render.
+    const id = requestAnimationFrame(() => setToolSettings((s) => ({ ...s, ...fromLink })));
+    return () => cancelAnimationFrame(id);
+  }, [tool]);
+
   // Files handed over from another tool's result ("Continue with"): no re-upload, nothing stored.
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("from");
@@ -311,6 +325,25 @@ export function Workspace({ tool }: { tool?: Tool }) {
       addFiles(files).then(() => hasEditor && setMode("files"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switching to another tool (format selectors, reverse): files that the new tool can take
+  // go with it, in memory. Files it cannot take are named instead of silently dropped.
+  const switchRouter = useRouter();
+  useEffect(() => {
+    const onSwitch = (e: Event) => {
+      const target = getTool((e as CustomEvent<{ slug: string }>).detail.slug);
+      const current = itemsRef.current;
+      if (!target || !current.length) return;
+      const keep = current.filter((i) => acceptsFormat(target, i.format));
+      const left = current.length - keep.length;
+      e.preventDefault();
+      if (left) toast(`${left} file${left === 1 ? "" : "s"} can't be used in ${target.title}, so ${left === 1 ? "it stays" : "they stay"} here.`);
+      if (keep.length) switchRouter.push(`/${target.slug}?from=${handoff(keep.map((i) => i.file))}`);
+      else switchRouter.push(`/${target.slug}`);
+    };
+    window.addEventListener("convero:switch-tool", onSwitch);
+    return () => window.removeEventListener("convero:switch-tool", onSwitch);
+  }, [switchRouter, toast]);
 
   // Page-wide drag and drop: files can be dropped anywhere on the page.
   useEffect(() => {
@@ -436,9 +469,11 @@ export function Workspace({ tool }: { tool?: Tool }) {
           return { status: "completed", progress: 1, results, note: res.note };
         });
         pushRecent(t.slug);
+        track("conversion_succeeded", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
         setAnnouncement(`${it.file.name} converted.`);
       } catch (e) {
         const cancelled = e instanceof DOMException && e.name === "AbortError";
+        if (!cancelled) track("conversion_failed", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
         update(id, {
           status: cancelled ? "cancelled" : "failed",
           progress: null,
@@ -590,6 +625,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         inputBytes,
       });
       pushRecent(t.slug);
+      track("conversion_succeeded", { tool: t.slug, engine: t.engine, count: res.outputs.length });
       setAnnouncement(`${t.title} finished.`);
     } catch (e) {
       const cancelled = e instanceof DOMException && e.name === "AbortError";
@@ -637,6 +673,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const downloadOne = (r: ResultFile) => {
     downloadBlob(r.blob, r.name);
+    track("download", { format: r.format, count: 1 });
     markDownloaded([r.id]);
     toast(`Downloaded ${r.name}`);
   };
@@ -660,6 +697,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         `convero-${new Date().toISOString().slice(0, 10)}.zip`,
       );
       markDownloaded(list.map((r) => r.id));
+      track("download", { format: "zip", count: list.length });
       toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));
@@ -818,6 +856,15 @@ export function Workspace({ tool }: { tool?: Tool }) {
           tool={tool}
           dragging={dragging}
           onPick={() => inputRef.current?.click()}
+          onSample={
+            tool && samplesFor(tool).length
+              ? () =>
+                  loadSamples(samplesFor(tool))
+                    .then((files) => (track("sample_used", { tool: tool.slug }), addFiles(files)))
+                    .then(() => hasEditor && setMode("files"))
+                    .catch(() => toast("The sample file could not be loaded. Check your connection and try again."))
+              : undefined
+          }
         />
       ) : (
         <div>
@@ -1502,11 +1549,16 @@ function ResultList({
     const file = new File([r.blob], r.name.slice(r.name.lastIndexOf("/") + 1), {
       type: r.blob.type || FORMATS[r.format]?.mime || "",
     });
+    track("follow_up_opened", { tool: slug, format: r.format });
     router.push(`/${slug}?from=${handoff([file])}`);
   };
   const nextTools = (format: string) =>
     AVAILABLE_TOOLS.filter(
-      (t) => t.slug !== fromSlug && acceptsFormat(t, format),
+      (t) =>
+        t.slug !== fromSlug &&
+        acceptsFormat(t, format) &&
+        // "Convert to PNG" only where no specific "X to PNG" tool exists for this format.
+        !(t.destination && AVAILABLE_TOOLS.some((p) => !p.destination && p.inputs.length === 1 && p.inputs[0] === format && p.output === t.output)),
     );
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const togglePick = (id: string) =>
@@ -1806,10 +1858,13 @@ function DropTarget({
   tool,
   dragging,
   onPick,
+  onSample,
 }: {
   tool?: Tool;
   dragging: false | "valid" | "invalid";
   onPick: () => void;
+  /** Loads the bundled sample file(s) for this tool, when it has any. */
+  onSample?: () => void;
 }) {
   const pasteKey = usePasteKey();
   return (
@@ -1881,6 +1936,11 @@ function DropTarget({
             </>
           )}
         </p>
+        {onSample && (
+          <button type="button" onClick={onSample} tabIndex={dragging ? -1 : undefined} className="rounded-sm text-meta font-semibold text-fg-2 underline decoration-line-strong underline-offset-4 hover:text-fg hover:decoration-fg">
+            Try with a sample file
+          </button>
+        )}
       </div>
     </div>
   );

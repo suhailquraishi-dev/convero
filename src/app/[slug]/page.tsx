@@ -1,31 +1,65 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
 import { PageIntro, PageShell } from "@/components/Hero";
 import { Faq, SectionHeading } from "@/components/Sections";
-import { ToolGrid } from "@/components/ToolGrid";
 import { FileIcon } from "@/components/FileIcon";
 import { FavouriteButton } from "@/components/FavouriteButton";
 import { AdSlot } from "@/components/AdSlot";
+import { PairSwitcher } from "@/components/PairSwitcher";
 import { Workspace } from "@/components/workspace/Workspace";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
-import { AVAILABLE_TOOLS, getTool, Tool } from "@/lib/registry";
+import { getTool, pairTools, Tool, toolHeading, toolIconFormat } from "@/lib/registry";
 import { FORMAT_FACTS, toolLimitations, toolUseCases } from "@/lib/format-facts";
+import { getHub, getPreset, HUBS, presetTool, PRESETS, type Hub, type Preset } from "@/lib/landing";
+import { relatedGroups } from "@/lib/related";
+import { SLUG_PAGES } from "@/lib/routes";
+import { SITE_URL } from "@/lib/site";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return AVAILABLE_TOOLS.map((t) => ({ slug: t.slug }));
+  return SLUG_PAGES.map((slug) => ({ slug }));
+}
+
+const label = (f: string) => FORMATS[f]?.label ?? f.toUpperCase();
+
+/** Search snippet: names JPEG alongside JPG, and states only what is true of every tool here. */
+function metaDescription(text: string) {
+  const withJpeg = text.replace(/\bJPG\b/, "JPG (JPEG)");
+  return `${withJpeg} No uploads or sign-up.`;
 }
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const tool = getTool(slug);
-  if (!tool) return {};
+  const preset = getPreset(slug);
+  const hub = getHub(slug);
+  let title: string;
+  let description: string;
+  if (tool && tool.status === "available") {
+    title = `${toolHeading(tool)}: free and private`;
+    description = metaDescription(tool.description);
+  } else if (preset) {
+    title = `${preset.title}: free and private`;
+    description = metaDescription(preset.description);
+  } else if (hub) {
+    title = `${label(hub.format)} converter: convert and edit ${label(hub.format)} files`;
+    description = hubDescription(hub);
+  } else return {};
   return {
-    title: `${tool.title} online, free and private`,
-    description: tool.description,
-    alternates: { canonical: `/${tool.slug}` },
+    title,
+    description,
+    alternates: { canonical: `/${slug}` },
+    openGraph: { title: `${title} | Convero`, description, url: `/${slug}`, type: "website" },
   };
+}
+
+function hubDescription(hub: Hub) {
+  const f = label(hub.format);
+  const parts = [hub.from.length && `convert ${f} to other formats`, hub.to.length && `make ${f} files from others`, hub.edit.length && `edit ${f} files`].filter(Boolean);
+  return `Every Convero tool for ${f} in one place: ${parts.join(", ")}. All in your browser, with no uploads or sign-up.`;
 }
 
 function steps(tool: Tool) {
@@ -39,52 +73,105 @@ function steps(tool: Tool) {
 
 function faq(tool: Tool) {
   const list = [
-    { q: `Is ${tool.title} free?`, a: "Yes. There's no account, watermark or daily limit for tools that run in your browser." },
-    { q: "Are my files uploaded?", a: `No. ${tool.title} runs entirely in your browser, so your files stay on your device.` },
+    { q: "Are my files uploaded?", a: `No. ${tool.title} runs in your browser, so your files stay on your device. Convero has no server that receives them.` },
     { q: "What is the size limit?", a: `Up to ${tool.maxSizeMB} MB per file. Larger files may work on computers with more memory, but phones can run out of memory sooner.` },
   ];
-  if (tool.slug.endsWith("-to-jpg") && tool.category === "image") list.push({ q: "What happens to transparent areas?", a: "JPG can't store transparency, so transparent pixels are filled with a background colour. White is the default; you can change it in the options." });
-  if (tool.engine === "audio") list.push({ q: "Why WAV?", a: "WAV is uncompressed, so it keeps all the quality of the decoded audio and opens in every editor. MP3 output is coming soon." });
+  if (tool.output === "jpg" && tool.category === "image") list.push({ q: "What happens to transparent areas?", a: "JPG can't store transparency, so transparent pixels are filled with a background colour. White is the default; you can change it in the options." });
+  if (tool.output === "png" && tool.inputs.includes("jpg")) list.push({ q: "Does converting JPG to PNG improve quality?", a: "No. PNG saves every pixel without further loss, but it cannot bring back detail that JPG compression already removed, and it does not add transparency. The PNG is usually larger." });
+  if (tool.engine === "audio") list.push({ q: "Why WAV?", a: "WAV is uncompressed, so it keeps everything the browser decoded and opens in almost every editor. It cannot add quality the original did not have, and files are much larger than MP3 or AAC." });
+  if (tool.destination) list.push({ q: "Can I mix formats in one go?", a: `Yes. Each file is detected on its own and converted to ${label(tool.output)}. Files that cannot be read are marked and do not stop the others.` });
   return list;
 }
 
-export default async function ToolPage({ params }: PageProps<"/[slug]">) {
+function breadcrumbLd(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, name: it.name, item: `${SITE_URL}${it.path}` })),
+  };
+}
+
+function Ld({ data }: { data: object }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
+}
+
+/** Compact, crawlable links to other tools. */
+function LinkList({ tools }: { tools: Tool[] }) {
+  return (
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+      {tools.map((t) => (
+        <li key={t.slug} className="min-w-0 border-b border-line">
+          <Link href={`/${t.slug}`} className="flex items-center gap-3 rounded-sm py-3 text-body font-semibold text-fg hover:underline">
+            <FileIcon format={toolIconFormat(t)} size={24} />
+            <span className="truncate">{t.title}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PrivacyLine({ tool }: { tool: Tool }) {
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-fg-2">
+      <Lock size={14} aria-hidden="true" className="text-fg-3" />
+      <span>Processed on your device</span>
+      <span aria-hidden="true" className="text-fg-3">·</span>
+      <span>Up to {tool.maxSizeMB} MB per file</span>
+      <span aria-hidden="true" className="text-fg-3">·</span>
+      <span>No sign-up</span>
+    </p>
+  );
+}
+
+export default async function SlugPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
   const tool = getTool(slug);
-  if (!tool || tool.status !== "available") notFound();
-  const category = CATEGORIES.find((c) => c.id === tool.category)!;
-  const related = AVAILABLE_TOOLS.filter((t) => t.slug !== tool.slug && (t.category === tool.category || t.inputs.some((f) => tool.inputs.includes(f)))).slice(0, 8);
-  const formats = [...new Set([...tool.inputs, tool.output])].filter((f) => FORMATS[f] && f !== "any" && f !== "same");
+  if (tool && tool.status === "available") return <ToolPage tool={tool} />;
+  const preset = getPreset(slug);
+  if (preset) return <ToolPage tool={presetTool(preset)} preset={preset} />;
+  const hub = getHub(slug);
+  if (hub) return <HubPage hub={hub} />;
+  notFound();
+}
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: `Convero ${tool.title}`,
-    applicationCategory: "UtilitiesApplication",
-    operatingSystem: "Any",
-    browserRequirements: "Requires JavaScript",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    description: tool.description,
-  };
+function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
+  const category = CATEGORIES.find((c) => c.id === tool.category)!;
+  const path = `/${preset?.slug ?? tool.slug}`;
+  const heading = preset?.title ?? toolHeading(tool);
+  const groups = relatedGroups(tool);
+  const formats = [...new Set([...tool.inputs, tool.output])].filter((f) => FORMATS[f] && f !== "any" && f !== "same");
+  const pairs = pairTools().map((t) => ({ slug: t.slug, from: t.inputs[0], to: t.output }));
+  const current = !preset ? pairs.find((p) => p.slug === tool.slug) : undefined;
+  const labels = Object.fromEntries(pairs.flatMap((p) => [p.from, p.to]).map((f) => [f, label(f)]));
+  const hubLinks = HUBS.filter((h) => formats.includes(h.format));
+  const siblings = preset ? PRESETS.filter((p) => p.base === preset.base && p.slug !== preset.slug) : [];
+
+  const crumbs = [
+    { href: "/tools", label: "Tools" },
+    { href: `/tools/${category.id}`, label: category.label },
+    ...(preset ? [{ href: `/${tool.slug}`, label: tool.title }] : []),
+  ];
 
   return (
     <PageShell>
       <PageIntro
-        crumbs={[
-          { href: "/tools", label: "Tools" },
-          { href: `/tools/${category.id}`, label: category.label },
-        ]}
-        title={tool.title}
-        description={tool.description}
+        crumbs={crumbs}
+        title={heading}
+        description={preset?.description ?? tool.description}
         aside={<FavouriteButton slug={tool.slug} title={tool.title} variant="button" />}
-      />
+      >
+        {current && <PairSwitcher pairs={pairs} current={current} labels={labels} />}
+      </PageIntro>
       <div className="container-page">
         <Workspace tool={tool} />
+        <PrivacyLine tool={tool} />
+        {preset && <p className="mt-4 max-w-[72ch] text-body text-fg-2">{preset.note}</p>}
       </div>
       <div className="container-page space-y-12 py-12 md:space-y-16 md:py-16">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-12">
           <section aria-labelledby="howto">
-            <SectionHeading id="howto" title={`How to use ${tool.title}`} />
+            <SectionHeading id="howto" title={`How to ${preset ? preset.title.charAt(0).toLowerCase() + preset.title.slice(1) : `use ${tool.title}`}`} />
             <ol className="space-y-4">
               {steps(tool).map((s, i) => (
                 <li key={i} className="flex gap-4">
@@ -106,23 +193,110 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
                 </div>
               ))}
             </dl>
+            {hubLinks.length > 0 && (
+              <p className="mt-3 text-sm text-fg-2">
+                All tools for{" "}
+                {hubLinks.map((h, i) => (
+                  <span key={h.slug}>
+                    {i > 0 && ", "}
+                    <Link href={`/${h.slug}`} className="font-semibold text-fg hover:underline">
+                      {label(h.format)}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
           </section>
         </div>
 
         <ToolDetails tool={tool} />
 
-        {related.length > 0 && (
-          <section aria-labelledby="related">
-            <SectionHeading id="related" title="Related tools" />
-            <ToolGrid tools={related} />
+        {siblings.length > 0 && (
+          <section aria-labelledby="other-presets">
+            <SectionHeading id="other-presets" title="Other sizes" />
+            <ul className="flex flex-wrap gap-2">
+              {siblings.map((p) => (
+                <li key={p.slug}>
+                  <Link href={`/${p.slug}`} className="inline-flex h-9 items-center rounded-full border border-line px-4 text-sm font-semibold text-fg hover:border-line-strong hover:bg-sunken">
+                    {p.title.replace(/^(Compress|Resize) image to /, "")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
+        {groups.map((g) => (
+          <section key={g.id} aria-labelledby={`rel-${g.id}`}>
+            <SectionHeading id={`rel-${g.id}`} title={g.title} />
+            <LinkList tools={g.tools} />
+          </section>
+        ))}
+
         <AdSlot id="tool-content" />
 
-        <Faq items={faq(tool)} title={`${tool.title} questions`} />
+        <Faq items={faq(tool)} title={`${preset ? preset.title : tool.title} questions`} />
       </div>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <Ld
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: `Convero ${heading}`,
+          url: `${SITE_URL}${path}`,
+          applicationCategory: "UtilitiesApplication",
+          operatingSystem: "Any",
+          browserRequirements: "Requires JavaScript",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          description: preset?.description ?? tool.description,
+        }}
+      />
+      <Ld data={breadcrumbLd([...crumbs.map((c) => ({ name: c.label, path: c.href })), { name: heading, path }])} />
+    </PageShell>
+  );
+}
+
+function HubPage({ hub }: { hub: Hub }) {
+  const f = label(hub.format);
+  const facts = FORMAT_FACTS[hub.format];
+  const crumbs = [{ href: "/tools", label: "Tools" }];
+  const sections = [
+    { id: "from", title: `Convert ${f} to another format`, tools: hub.from },
+    { id: "to", title: `Convert to ${f}`, tools: hub.to },
+    { id: "edit", title: `Edit ${f} files`, tools: hub.edit },
+  ].filter((s) => s.tools.length);
+  return (
+    <PageShell>
+      <PageIntro crumbs={crumbs} title={`${f} converter`} description={`Add a ${f} file to see what you can do with it, or pick a tool below. Everything runs in your browser.`} />
+      <div className="container-page">
+        <Workspace />
+      </div>
+      <div className="container-page space-y-12 py-12 md:space-y-16 md:py-16">
+        {sections.map((s) => (
+          <section key={s.id} aria-labelledby={`hub-${s.id}`}>
+            <SectionHeading id={`hub-${s.id}`} title={s.title} />
+            <LinkList tools={s.tools} />
+          </section>
+        ))}
+        {facts && (
+          <section aria-labelledby="about-format">
+            <SectionHeading id="about-format" title={`About ${f}`} />
+            <p className="max-w-[72ch] text-body text-fg-2">
+              {FORMATS[hub.format].name}. {facts.typicalUse}. {facts.chooseWhen}
+            </p>
+            <dl className="mt-4 max-w-[72ch] divide-y divide-line border-y border-line text-sm">
+              {(["compression", "transparency", "animation"] as const)
+                .filter((k) => facts[k] !== "Not applicable")
+                .map((k) => (
+                  <div key={k} className="flex gap-4 py-3">
+                    <dt className="w-32 shrink-0 font-semibold capitalize">{k}</dt>
+                    <dd className="text-fg-2">{facts[k]}</dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        )}
+      </div>
+      <Ld data={breadcrumbLd([{ name: "Tools", path: "/tools" }, { name: `${f} converter`, path: `/${hub.slug}` }])} />
     </PageShell>
   );
 }

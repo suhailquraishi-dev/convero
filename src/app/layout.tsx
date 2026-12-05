@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   description:
     "Convert images, PDFs, audio and data files right in your browser. No sign-up, and supported tools process files on your device.",
   openGraph: { siteName: "Convero", type: "website" },
+  // Vercel preview deploys must not compete with production in search results.
+  ...(process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production" ? { robots: { index: false, follow: false } } : {}),
   // AdSense site ownership verification. Harmless everywhere, so it is not gated.
   other: { "google-adsense-account": ADSENSE_CLIENT },
 };
