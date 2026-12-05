@@ -224,9 +224,14 @@ body {
    whole story and pausing the CSS pauses everything. Easing: --hz-ease. */
 .hz {
   --hz-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fw: clamp(64px, 17cqw, 112px);
+  --fw: clamp(72px, 23cqw, 136px);
   --fh: calc(var(--fw) * 136 / 112);
   --mid: calc((100cqh - var(--bar)) / 2);
+}
+/* The gate spans the file's height, not the whole stage. */
+.hz-gate {
+  top: calc(var(--mid) - var(--fh) / 2 - 12px);
+  height: calc(var(--fh) + 24px);
 }
 .hz-slot {
   /* Subtle depth: files sit just above the page. */

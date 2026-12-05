@@ -161,8 +161,8 @@ Engine: the official mark on a white 52 to 68 px tile. While a file approaches a
 - **One clock.** The progress segment under the caption is the scene clock: when its animation ends, the next scene mounts. Every other element gets its delay from the scene start, so nothing drifts and pausing the CSS (`data-paused`) freezes the whole story.
 - **No restarts on re-render**: scenes are keyed, and state changes only on the clock.
 - **No layout shift**: fixed height (196 / 248 / 300 px), positions in container query units. Measured CLS over 7 s: 0.0006.
-- **Pauses** off screen, in hidden tabs, while the converter has files, and with the Pause button.
-- **Reduced motion**: one complete still frame (PNG on the left, WebP with its check on the right), no pause button. `docs/media/phase5/state-reduced-1440.png`.
+- **Pauses** off screen, in hidden tabs, while the converter has files, and while a mouse pointer rests on it. There is no pause button (owner's decision), so a looping animation without a control falls short of WCAG 2.2.2.
+- **Reduced motion**: one complete still frame (the input on the left, the result with its check on the right). `docs/media/phase5/state-reduced-1440.png`.
 - **Hidden from assistive technology**; the page says the same in text.
 
 ## Uploader

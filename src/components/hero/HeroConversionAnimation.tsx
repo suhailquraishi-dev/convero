@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Check, Pause, Play } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FileObject } from "./FileObject";
 import { HERO_SCENES, Scene, validScenes } from "./scenes";
@@ -80,7 +80,7 @@ function SceneLayer({ scene, shift, still }: { scene: Scene; shift: number; stil
         </div>
       </div>
       {/* Engine state for this scene: the gate lights up and the bar fills while the file passes. */}
-      <div className="hz-gate-on pointer-events-none absolute left-[50cqw] top-[6%] z-20 h-[calc(100%-var(--bar)-6%)] w-px -translate-x-1/2 bg-brand/60" />
+      <div className="hz-gate hz-gate-on pointer-events-none absolute left-[50cqw] z-20 w-px -translate-x-1/2 bg-brand/60" />
     </div>
   );
 }
@@ -97,7 +97,7 @@ const subscribeMotion = (cb: () => void) => {
  * scene. One clock drives everything: the progress bar of the current scene;
  * when it ends the next scene mounts, so scenes never drift apart, and pausing
  * the CSS pauses the whole story. Pauses off screen, in hidden tabs, while the
- * converter has files, and on request. Reduced motion: one complete still frame.
+ * converter has files, and while a mouse pointer rests on it. Reduced motion: one complete still frame.
  * Decorative for assistive technology; the page states the same in text.
  */
 export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { scenes?: Scene[]; className?: string }) {
@@ -108,7 +108,7 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
     () => false,
   );
   const [mounted, setMounted] = useState<Mounted[]>([{ key: 0, index: 0, shift: FIRST_SHIFT }]);
-  const [userPaused, setUserPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [inView, setInView] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -131,7 +131,7 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
   }, []);
 
   if (!list.length) return null;
-  const running = !reduced && !userPaused && inView && tabVisible && !busy;
+  const running = !reduced && !hovered && inView && tabVisible && !busy;
   const shown: Mounted[] = reduced ? [{ key: -1, index: 0, shift: 0 }] : mounted;
   const current = shown[shown.length - 1];
   const scene = list[current.index];
@@ -140,7 +140,7 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
   const retire = (m: Mounted) => setMounted((all) => all.filter((x) => x.key !== m.key));
 
   return (
-    <div className={cn("relative w-full", className)}>
+    <div className={cn("relative w-full", className)} onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)} onPointerLeave={() => setHovered(false)}>
       <div
         ref={ref}
         aria-hidden="true"
@@ -151,7 +151,7 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
         {/* Travel line from input to output, behind everything. */}
         <div className="absolute left-[20cqw] right-[20cqw] top-[calc((100%-var(--bar))/2)] border-t border-dashed border-line-strong" />
         {/* The gate. */}
-        <div className="absolute left-[50cqw] top-[6%] h-[calc(100%-var(--bar)-6%)] w-px -translate-x-1/2 bg-[repeating-linear-gradient(to_bottom,#d4d4d9_0_3px,transparent_3px_7px)]" />
+        <div className="hz-gate absolute left-[50cqw] w-px -translate-x-1/2 bg-[repeating-linear-gradient(to_bottom,#d4d4d9_0_3px,transparent_3px_7px)]" />
 
         {/* The engine: the official mark on a compact tile. Files pass in front of it, so the change stays in view. */}
         <div className="absolute left-[50cqw] top-[calc((100%-var(--bar))/2)] z-0 grid size-[clamp(52px,12cqw,68px)] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-line bg-white shadow-[0_10px_24px_-12px_rgb(17_17_17/0.28)]">
@@ -206,17 +206,6 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
         </div>
       </div>
 
-      {!reduced && (
-        <button
-          type="button"
-          onClick={() => setUserPaused((p) => !p)}
-          aria-label={userPaused ? "Play animation" : "Pause animation"}
-          tabIndex={busy ? -1 : undefined}
-          className="absolute bottom-0 right-0 grid size-8 place-items-center rounded-btn text-fg-3 transition-colors duration-[120ms] hover:bg-sunken hover:text-fg"
-        >
-          {userPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-        </button>
-      )}
     </div>
   );
 }
