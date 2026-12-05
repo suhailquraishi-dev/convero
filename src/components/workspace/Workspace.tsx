@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,7 +24,8 @@ import {
 } from "lucide-react";
 import { detectFile } from "@/lib/detect";
 import { FORMATS, IMAGE_INPUTS } from "@/lib/formats";
-import { acceptAttribute, acceptsFormat, defaultSettings, getTool, Settings, sizeProblem, Tool, TOOLS, toolsForInput } from "@/lib/registry";
+import { acceptAttribute, acceptsFormat, AVAILABLE_TOOLS, defaultSettings, getTool, Settings, sizeProblem, Tool, TOOLS, toolsForInput } from "@/lib/registry";
+import { handoff, takeHandoff } from "@/lib/handoff";
 import { describeError, runTool } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
@@ -208,6 +210,16 @@ export function Workspace({ tool }: { tool?: Tool }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tool, update],
   );
+
+  // Files handed over from another tool's result ("Continue with"): no re-upload, nothing stored.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("from");
+    if (!id) return;
+    const files = takeHandoff(id);
+    window.history.replaceState(null, "", window.location.pathname);
+    if (files?.length) addFiles(files).then(() => hasEditor && setMode("files"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Page-wide drag and drop: files can be dropped anywhere on the page.
   useEffect(() => {
@@ -915,7 +927,7 @@ function FileRow({
         </p>
       )}
 
-      {item.status === "completed" && <ResultList results={item.results} inputSize={item.file.size} inputPreview={isImage(item.format) ? item.previewUrl : undefined} note={item.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
+      {item.status === "completed" && <ResultList fromSlug={item.toolSlug} results={item.results} inputSize={item.file.size} inputPreview={isImage(item.format) ? item.previewUrl : undefined} note={item.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
     </li>
   );
 }
@@ -929,6 +941,7 @@ function SizeDelta({ before, after }: { before: number; after: number }) {
 }
 
 function ResultList({
+  fromSlug,
   results,
   inputSize,
   inputPreview,
@@ -936,6 +949,7 @@ function ResultList({
   onDownload,
   onDownloadMany,
 }: {
+  fromSlug?: string | null;
   results: ResultFile[];
   inputSize: number;
   inputPreview?: string;
@@ -944,7 +958,14 @@ function ResultList({
   onDownloadMany: (list: ResultFile[]) => void;
 }) {
   const single = results.length === 1;
+  const router = useRouter();
   const [showAll, setShowAll] = useState(false);
+  // Send one result to another tool, in memory.
+  const continueWith = (r: ResultFile, slug: string) => {
+    const file = new File([r.blob], r.name.slice(r.name.lastIndexOf("/") + 1), { type: r.blob.type || FORMATS[r.format]?.mime || "" });
+    router.push(`/${slug}?from=${handoff([file])}`);
+  };
+  const nextTools = (format: string) => AVAILABLE_TOOLS.filter((t) => t.slug !== fromSlug && acceptsFormat(t, format));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const togglePick = (id: string) =>
     setPicked((p) => {
@@ -1002,6 +1023,7 @@ function ResultList({
                 )}
               </p>
             </div>
+            {nextTools(r.format).length > 0 && <FormatPicker variant="continue" options={nextTools(r.format)} value={null} onChange={(slug) => continueWith(r, slug)} fileName={r.name} />}
             <Button variant="secondary" onClick={() => onDownload(r)} className="max-sm:w-10 max-sm:px-0">
               <Download size={16} aria-hidden="true" />
               <span className="hidden sm:inline">{r.downloaded ? "Download again" : "Download"}</span>
@@ -1045,7 +1067,7 @@ function CombineCard({ job, onDownload, onDownloadMany, onCancel }: { job: Combi
           {job.error}
         </p>
       )}
-      {job.status === "completed" && <ResultList results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
+      {job.status === "completed" && <ResultList fromSlug={job.toolSlug} results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
     </div>
   );
 }

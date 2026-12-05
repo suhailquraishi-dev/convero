@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Check, ChevronDown, CornerDownRight, Search, X } from "lucide-react";
 import { FORMATS } from "@/lib/formats";
 import type { Tool } from "@/lib/registry";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,12 @@ function readRecent(): string[] {
 
 function pushPick(slug: string) {
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([slug, ...readRecent().filter((s) => s !== slug)].slice(0, 8)));
+    localStorage.setItem(
+      RECENT_KEY,
+      JSON.stringify(
+        [slug, ...readRecent().filter((s) => s !== slug)].slice(0, 8),
+      ),
+    );
   } catch {
     // Optional convenience; ignore storage errors.
   }
@@ -43,7 +48,23 @@ type Group = { label: string; tools: Tool[] };
  * into recent picks, conversions and edits. A popover on desktop, a bottom
  * sheet below 640 px. Arrow keys move, Enter picks, Escape closes.
  */
-export function FormatPicker({ options, value, onChange, disabled, fileName }: { options: Tool[]; value: string | null; onChange: (slug: string) => void; disabled?: boolean; fileName: string }) {
+export function FormatPicker({
+  options,
+  value,
+  onChange,
+  disabled,
+  fileName,
+  variant = "select",
+}: {
+  options: Tool[];
+  value: string | null;
+  onChange: (slug: string) => void;
+  disabled?: boolean;
+  fileName: string;
+  /** "continue" renders a compact button that sends a result on to another tool. */
+  variant?: "select" | "continue";
+}) {
+  const cont = variant === "continue";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -56,9 +77,25 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
 
   const groups: Group[] = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const match = (t: Tool) => !q || [t.action, t.title, describe(t), FORMATS[t.output]?.label, ...(FORMATS[t.output]?.extensions ?? [])].join(" ").toLowerCase().includes(q);
+    const match = (t: Tool) =>
+      !q ||
+      [
+        t.action,
+        t.title,
+        describe(t),
+        FORMATS[t.output]?.label,
+        ...(FORMATS[t.output]?.extensions ?? []),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
     const list = options.filter(match);
-    const recentTools = q ? [] : recent.map((s) => list.find((t) => t.slug === s)).filter((t): t is Tool => !!t).slice(0, 3);
+    const recentTools = q
+      ? []
+      : recent
+          .map((s) => list.find((t) => t.slug === s))
+          .filter((t): t is Tool => !!t)
+          .slice(0, 3);
     const rest = list.filter((t) => !recentTools.includes(t));
     return [
       { label: "Recent", tools: recentTools },
@@ -84,14 +121,20 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
     if (!open) return;
     inputRef.current?.focus({ preventScroll: true });
     const onDown = (e: MouseEvent) => {
-      if (!panelRef.current?.contains(e.target as Node) && !triggerRef.current?.contains(e.target as Node)) close(false);
+      if (
+        !panelRef.current?.contains(e.target as Node) &&
+        !triggerRef.current?.contains(e.target as Node)
+      )
+        close(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
   useEffect(() => {
-    panelRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    panelRef.current
+      ?.querySelector(`[data-index="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -129,14 +172,24 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
 
   let index = -1;
   return (
-    <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+    <div
+      className={cn(
+        "relative",
+        cont ? "shrink-0" : "min-w-0 flex-1 sm:w-52 sm:flex-none",
+      )}
+    >
       <button
         ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Output for ${fileName}: ${current ? current.action : "choose"}`}
+        aria-label={
+          cont
+            ? `Continue with ${fileName} in another tool`
+            : `Output for ${fileName}: ${current ? current.action : "choose"}`
+        }
+        title={cont ? "Use this result in another tool" : undefined}
         onClick={() => (open ? close() : openPicker())}
         onKeyDown={(e) => {
           if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open) {
@@ -145,23 +198,58 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
           }
         }}
         className={cn(
-          "flex h-10 w-full items-center gap-2 rounded-md border bg-surface pl-2 pr-2.5 text-left text-sm font-semibold transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-disabled",
-          open ? "border-brand ring-2 ring-brand/20" : "border-line-strong hover:border-fg/30",
+          cont
+            ? "inline-flex h-10 items-center justify-center gap-1.5 rounded-btn border bg-surface px-3 text-sm font-semibold text-fg transition-colors duration-[120ms] max-sm:w-10 max-sm:px-0"
+            : "flex h-10 w-full items-center gap-2 rounded-md border bg-surface pl-2 pr-2.5 text-left text-sm font-semibold transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-disabled",
+          open
+            ? "border-brand ring-2 ring-brand/20"
+            : "border-line-strong hover:border-fg/30",
         )}
       >
-        {current ? <FileIcon format={iconFormat(current)} size={24} /> : null}
-        <span className="min-w-0 flex-1 truncate">{current ? (current.kind === "convert" && !current.action.includes(" ") ? `To ${current.action}` : current.action) : "Choose output"}</span>
-        <ChevronDown size={16} className={cn("shrink-0 text-fg-3 transition-transform duration-150", open && "rotate-180")} aria-hidden="true" />
+        {cont ? (
+          <>
+            <CornerDownRight size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">Continue</span>
+          </>
+        ) : (
+          <>
+            {current ? (
+              <FileIcon format={iconFormat(current)} size={24} />
+            ) : null}
+            <span className="min-w-0 flex-1 truncate">
+              {current
+                ? current.kind === "convert" && !current.action.includes(" ")
+                  ? `To ${current.action}`
+                  : current.action
+                : "Choose output"}
+            </span>
+            <ChevronDown
+              size={16}
+              className={cn(
+                "shrink-0 text-fg-3 transition-transform duration-150",
+                open && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </>
+        )}
       </button>
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40 bg-ink/40 animate-fade-in sm:hidden" aria-hidden="true" />
+          <div
+            className="fixed inset-0 z-40 bg-ink/40 animate-fade-in sm:hidden"
+            aria-hidden="true"
+          />
           <div
             ref={panelRef}
             onKeyDown={onKeyDown}
             role="dialog"
-            aria-label={`Choose output for ${fileName}`}
+            aria-label={
+              cont
+                ? `Continue with ${fileName}`
+                : `Choose output for ${fileName}`
+            }
             className={cn(
               "z-50 flex flex-col overflow-hidden bg-surface shadow-pop",
               "fixed inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl animate-sheet-in",
@@ -169,15 +257,26 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
             )}
           >
             <div className="flex items-center justify-between px-4 pb-1 pt-4 sm:hidden">
-              <p className="text-h3">Choose output</p>
-              <button type="button" onClick={() => close()} className="grid size-11 place-items-center rounded-btn text-fg-2 hover:bg-sunken" aria-label="Close">
+              <p className="text-h3">
+                {cont ? "Continue with" : "Choose output"}
+              </p>
+              <button
+                type="button"
+                onClick={() => close()}
+                className="grid size-11 place-items-center rounded-btn text-fg-2 hover:bg-sunken"
+                aria-label="Close"
+              >
                 <X size={20} />
               </button>
             </div>
             <div className="border-b border-line p-2">
               <label className="relative block">
                 <span className="sr-only">Search outputs</span>
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3"
+                  aria-hidden="true"
+                />
                 <input
                   ref={inputRef}
                   value={query}
@@ -189,16 +288,29 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
                   role="combobox"
                   aria-expanded="true"
                   aria-controls={`${id}-list`}
-                  aria-activedescendant={flat[active] ? `${id}-${flat[active].slug}` : undefined}
+                  aria-activedescendant={
+                    flat[active] ? `${id}-${flat[active].slug}` : undefined
+                  }
                   className="h-11 w-full rounded-md bg-sunken pl-9 pr-3 text-body outline-none placeholder:text-fg-3 focus-visible:ring-2 focus-visible:ring-brand/30"
                 />
               </label>
             </div>
-            <div id={`${id}-list`} role="listbox" aria-label="Outputs" className="overflow-y-auto overscroll-contain p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
-              {flat.length === 0 && <p className="px-3 py-6 text-center text-sm text-fg-3">No output matches &ldquo;{query}&rdquo;.</p>}
+            <div
+              id={`${id}-list`}
+              role="listbox"
+              aria-label="Outputs"
+              className="overflow-y-auto overscroll-contain p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+            >
+              {flat.length === 0 && (
+                <p className="px-3 py-6 text-center text-sm text-fg-3">
+                  No output matches &ldquo;{query}&rdquo;.
+                </p>
+              )}
               {groups.map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
-                  <p className="px-2.5 pb-1 pt-2 text-meta font-semibold text-fg-3">{g.label}</p>
+                  <p className="px-2.5 pb-1 pt-2 text-meta font-semibold text-fg-3">
+                    {g.label}
+                  </p>
                   {g.tools.map((t) => {
                     index += 1;
                     const i = index;
@@ -212,14 +324,27 @@ export function FormatPicker({ options, value, onChange, disabled, fileName }: {
                         aria-selected={selected}
                         onMouseEnter={() => setActive(i)}
                         onClick={() => pick(t)}
-                        className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5", i === active && "bg-sunken")}
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5",
+                          i === active && "bg-sunken",
+                        )}
                       >
                         <FileIcon format={iconFormat(t)} size={28} />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-fg">{t.action}</span>
-                          <span className="block truncate text-meta text-fg-2">{describe(t)}</span>
+                          <span className="block text-sm font-semibold text-fg">
+                            {t.action}
+                          </span>
+                          <span className="block truncate text-meta text-fg-2">
+                            {describe(t)}
+                          </span>
                         </span>
-                        {selected && <Check size={16} className="shrink-0 text-brand" aria-hidden="true" />}
+                        {selected && (
+                          <Check
+                            size={16}
+                            className="shrink-0 text-brand"
+                            aria-hidden="true"
+                          />
+                        )}
                       </div>
                     );
                   })}
