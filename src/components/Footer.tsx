@@ -31,8 +31,8 @@ export function Footer() {
         <div className="container-page flex flex-wrap items-center justify-between gap-3 py-6 text-meta">
           <p>
             © {new Date().getFullYear()} Convero{" "}
-            <span className="tabular text-on-dark-2/70" title="Release version and build">
-              v{RELEASE.version} ({RELEASE.commit})
+            <span className="tabular" title="Release version and build">
+              {`v${RELEASE.version} (${RELEASE.commit})`}
             </span>
           </p>
           {adsenseScriptLoading() && (
