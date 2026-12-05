@@ -23,8 +23,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Playwright starts next start for every project, so build first.
       - run: npm run build
+      - run: npm test
       - uses: actions/upload-artifact@v4
         with:
           name: next-build
