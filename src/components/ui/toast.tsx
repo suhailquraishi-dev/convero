@@ -33,10 +33,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => {
           const I = Icon[t.kind];
           return (
-            <div key={t.id} className="dark-surface pointer-events-auto flex max-w-md items-center gap-3 rounded-lg bg-ink py-2.5 pl-3.5 pr-2 text-sm text-on-dark shadow-pop animate-sheet-in">
+            <div key={t.id} className="dark-surface pointer-events-none flex max-w-md items-center gap-3 rounded-lg bg-ink py-2.5 pl-3.5 pr-2 text-sm text-on-dark shadow-pop animate-sheet-in">
               <I size={16} className={cn(t.kind === "success" && "text-[#6fdc97]", t.kind === "error" && "text-[#ff9b8f]", t.kind === "info" && "text-on-dark-2")} aria-hidden="true" />
               <span className="min-w-0 truncate">{t.message}</span>
-              <button type="button" onClick={() => dismiss(t.id)} className="grid size-7 place-items-center rounded-md text-on-dark-2 hover:bg-white/10 hover:text-on-dark" aria-label="Dismiss">
+              <button type="button" onClick={() => dismiss(t.id)} className="pointer-events-auto grid size-7 place-items-center rounded-md text-on-dark-2 hover:bg-white/10 hover:text-on-dark" aria-label="Dismiss">
                 <X size={14} />
               </button>
             </div>

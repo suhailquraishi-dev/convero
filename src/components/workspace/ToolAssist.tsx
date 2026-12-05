@@ -17,6 +17,7 @@ export function ToolAssist({ tool, file, preview, values, onChange }: { tool: To
   if (!file) return null;
   if (tool.inputs.includes("pdf") && tool.settings.some((d) => d.key === "pages")) return <PdfPages key={file.name + file.size} file={file} tool={tool} values={values} onChange={onChange} />;
   if (tool.slug === "trim-audio") return <AudioTrim key={file.name + file.size} file={file} values={values} onChange={onChange} />;
+  if (tool.slug === "crop-image" && preview) return <CropPreview preview={preview} values={values} onChange={onChange} />;
   if (tool.settings.some((d) => d.key === "resize") && preview && values.resize === "dimensions") return <ResizePresets preview={preview} values={values} onChange={onChange} />;
   return null;
 }
@@ -346,6 +347,92 @@ function ResizePresets({ preview, values, onChange }: { preview: string; values:
           {locked ? "Aspect ratio locked" : "Lock aspect ratio"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/* --------------------------------- Crop --------------------------------- */
+
+function CropPreview({ preview, values, onChange }: { preview: string; values: Settings; onChange: Change }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ start: number; pos: number } | null>(null);
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setSize({ w: img.naturalWidth, h: img.naturalHeight });
+    img.src = preview;
+  }, [preview]);
+  if (!size) return null;
+
+  const [a, b] = String(values.crop ?? "1:1").split(":").map(Number);
+  const r = a > 0 && b > 0 ? a / b : 1;
+  const wide = size.w / size.h > r; // crop trims the sides, so the box moves horizontally
+  const frac = wide ? (size.h * r) / size.w : size.w / r / size.h; // crop box share of the free axis
+  const anchor = String(values.anchor ?? "center");
+  const position = anchor === "start" ? 0 : anchor === "end" ? 100 : anchor === "custom" ? Number(values.position ?? 50) : 50;
+  const offset = (1 - frac) * (position / 100) * 100; // percent of the image
+  const box = wide ? { left: `${offset}%`, top: "0%", width: `${frac * 100}%`, height: "100%" } : { left: "0%", top: `${offset}%`, width: "100%", height: `${frac * 100}%` };
+  const outW = Math.round(wide ? size.h * r : size.w);
+  const outH = Math.round(wide ? size.h : size.w / r);
+
+  const setPos = (p: number) => {
+    onChange("anchor", "custom");
+    onChange("position", Math.round(Math.min(100, Math.max(0, p))));
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { start: wide ? e.clientX : e.clientY, pos: position };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drag.current || !frameRef.current || frac >= 1) return;
+    const rect = frameRef.current.getBoundingClientRect();
+    const len = wide ? rect.width : rect.height;
+    const delta = (wide ? e.clientX : e.clientY) - drag.current.start;
+    setPos(drag.current.pos + (delta / (len * (1 - frac))) * 100);
+  };
+
+  return (
+    <div className="mb-5">
+      <p className="tabular mb-2 text-sm text-fg-2">
+        Original {size.w} × {size.h} px <span className="text-fg-3">→ {outW} × {outH} px</span>
+      </p>
+      <div className="flex justify-center rounded-lg border border-line bg-sunken p-3">
+        <div ref={frameRef} className="relative max-w-full select-none overflow-hidden" style={{ aspectRatio: `${size.w} / ${size.h}`, height: "min(280px, 60vw)" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={preview} alt="" className="size-full object-fill" draggable={false} />
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="Crop position"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(position)}
+            aria-orientation={wide ? "horizontal" : "vertical"}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={() => (drag.current = null)}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? 10 : 2;
+              if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
+                e.preventDefault();
+                setPos(position - step);
+              } else if (["ArrowRight", "ArrowDown"].includes(e.key)) {
+                e.preventDefault();
+                setPos(position + step);
+              }
+            }}
+            className={cn("absolute touch-none border-2 border-white outline-offset-2 ring-1 ring-ink/40", frac < 1 && (wide ? "cursor-ew-resize" : "cursor-ns-resize"))}
+            style={{ ...box, boxShadow: "0 0 0 9999px rgb(17 17 17 / 0.7)" }}
+          >
+            <span className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, i) => (
+                <span key={i} className="border border-white/30" />
+              ))}
+            </span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-1.5 text-meta text-fg-3">{frac >= 1 ? "The image already has this aspect ratio." : `Drag the bright area, or use the arrow keys, to choose what to keep.`}</p>
     </div>
   );
 }

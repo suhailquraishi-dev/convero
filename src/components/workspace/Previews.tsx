@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ClipboardPaste, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { useToast } from "../ui/toast";
@@ -40,7 +40,7 @@ export function CompareSlider({ before, after }: { before: string; after: string
 }
 
 /** Light JSON highlighting: strings, numbers, literals and keys. */
-function highlight(text: string) {
+export function highlight(text: string) {
   const out: React.ReactNode[] = [];
   const re = /("(?:\\.|[^"\\])*")(\s*:)?|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false|null)\b/g;
   let last = 0;
@@ -108,51 +108,6 @@ export function TextPreview({ blob, format }: { blob: Blob; format: string }) {
         <code>{format === "json" ? highlight(shown) : shown}</code>
       </pre>
       {text.length > PREVIEW_LIMIT && <p className="border-t border-line px-3 py-1.5 text-meta text-fg-3">Preview shows the first 200,000 characters. The download has everything.</p>}
-    </div>
-  );
-}
-
-/** Paste text instead of choosing a file, for developer tools. */
-export function PasteInput({ ext, onFile }: { ext: string; onFile: (file: File) => void }) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
-  if (!open)
-    return (
-      <Button variant="ghost" className="mt-2" onClick={() => setOpen(true)}>
-        <ClipboardPaste size={16} aria-hidden="true" /> Paste {ext.toUpperCase()} instead
-      </Button>
-    );
-  return (
-    <div className="mt-4 w-full max-w-xl text-left" onClick={(e) => e.stopPropagation()}>
-      <label htmlFor="paste-input" className="mb-1.5 block text-sm font-semibold">
-        Paste {ext.toUpperCase()}
-      </label>
-      <textarea
-        id="paste-input"
-        autoFocus
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        spellCheck={false}
-        rows={8}
-        className="w-full rounded-md border border-line-strong bg-surface p-3 font-mono text-[13px] leading-5 text-fg hover:border-fg/30 focus-visible:border-brand"
-        placeholder={ext === "json" ? '{"name": "Convero"}' : "name,size\nphoto.png,2048"}
-      />
-      <div className="mt-2 flex justify-end gap-2">
-        <Button variant="ghost" onClick={() => setOpen(false)}>
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!value.trim()}
-          onClick={() => {
-            onFile(new File([value], `pasted.${ext}`, { type: ext === "json" ? "application/json" : "text/csv" }));
-            setValue("");
-            setOpen(false);
-          }}
-        >
-          Use this {ext.toUpperCase()}
-        </Button>
-      </div>
     </div>
   );
 }

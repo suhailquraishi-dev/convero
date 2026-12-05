@@ -135,7 +135,8 @@ export function render(env: CanvasEnv, src: Drawable, w: number, h: number, s: S
   if (s.crop) {
     const r = ratio(String(s.crop));
     const anchor = String(s.anchor ?? "center");
-    const pos = (free: number) => (anchor === "start" ? 0 : anchor === "end" ? free : free / 2);
+    const custom = Math.min(100, Math.max(0, Number(s.position ?? 50))) / 100;
+    const pos = (free: number) => (anchor === "start" ? 0 : anchor === "end" ? free : anchor === "custom" ? free * custom : free / 2);
     if (ow / oh > r) {
       sw = Math.round(oh * r);
       sx = Math.round(pos(ow - sw));

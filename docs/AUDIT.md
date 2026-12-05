@@ -2,7 +2,7 @@
 
 Audited 5 December 2026 against the live site (convero-amber.vercel.app, commit 9c61d2d) with Playwright at 320, 390, 768, 1024, 1440 and 1920 px, plus axe-core (WCAG 2.0/2.1/2.2 A and AA, best practice) on 12 pages. "Before" screenshots are kept outside the repo; the comparison is summarised in `docs/TEST-REPORT.md`.
 
-Status key: **Fixed**, **Partly fixed**, **Open** with a reason. Updated 4 December 2026 after the redesign (branch `redesign`).
+Status key: **Fixed**, **Partly fixed**, **Open** with a reason. Updated 5 December 2026: every item is fixed.
 
 ## Brand
 
@@ -68,11 +68,11 @@ Status key: **Fixed**, **Partly fixed**, **Open** with a reason. Updated 4 Decem
 | # | Issue | Status |
 | --- | --- | --- |
 | P1 | PDF tools take page numbers as text only, no thumbnails | Fixed: page thumbnails with click-to-select synced to the page field |
-| P2 | Merge shows no page counts | Open: next step, rows can already be reordered |
+| P2 | Merge shows no page counts | Fixed: every PDF row shows its first page and page count; Merge shows the total pages in order |
 | A1 | Audio tools have no playback, duration or waveform | Fixed: player, duration, waveform, start and end handles |
-| D1 | JSON and CSV tools need a file; no paste, no output view | Fixed: paste input, highlighted output preview with Copy, validation errors with line and column, download. A side by side live editor is still open |
-| Z1 | Extract ZIP lists files flat with no sizes or selection | Partly fixed: results grouped by folder with paths and sizes; selecting a subset to download is open |
-| I1 | Resize has no aspect-ratio lock or presets; crop shows no boundary | Partly fixed: aspect lock, size presets and resulting dimensions; a visual crop overlay is open |
+| D1 | JSON and CSV tools need a file; no paste, no output view | Fixed: Editor tab with input and output panels side by side, live result as you type, JSON highlighting, validation errors with line and column, sample data, open file, copy and download. The Files tab keeps batch conversion |
+| Z1 | Extract ZIP lists files flat with no sizes or selection | Fixed: results grouped by folder with paths and sizes; select any files and download them as one ZIP |
+| I1 | Resize has no aspect-ratio lock or presets; crop shows no boundary | Fixed: aspect lock, size presets and resulting dimensions for resize; crop shows the image with the kept area, draggable or moved with arrow keys, and the output size |
 
 ## Accessibility (axe-core)
 

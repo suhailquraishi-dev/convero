@@ -34,7 +34,8 @@ import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
 import { SettingsFields } from "./SettingsFields";
 import { ToolAssist } from "./ToolAssist";
-import { CompareSlider, PasteInput, TextPreview } from "./Previews";
+import { CompareSlider, TextPreview } from "./Previews";
+import { DevEditor } from "./DevEditor";
 import type { CombineJob, Item, ResultFile } from "./types";
 
 const MAX_FILES = 100;
@@ -91,6 +92,8 @@ export function Workspace({ tool }: { tool?: Tool }) {
   const [dialogFor, setDialogFor] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const toast = useToast();
+  const hasEditor = tool?.category === "developer";
+  const [mode, setMode] = useState<"editor" | "files">(hasEditor ? "editor" : "files");
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -107,6 +110,31 @@ export function Workspace({ tool }: { tool?: Tool }) {
   }, []);
 
   /* ----------------------------- adding files ----------------------------- */
+
+  // Read each PDF's page count and first page, one file at a time.
+  const pdfQueue = useRef(Promise.resolve());
+  const probePdf = (id: string, file: File) => {
+    pdfQueue.current = pdfQueue.current.then(async () => {
+      if (!itemsRef.current.some((i) => i.id === id)) return;
+      try {
+        const { renderThumbnails } = await import("@/lib/engines/pdfjs");
+        const ctrl = new AbortController();
+        await renderThumbnails(
+          file,
+          48,
+          (n) => update(id, { pages: n }),
+          (_, url) => {
+            if (itemsRef.current.some((i) => i.id === id)) update(id, { previewUrl: url });
+            else URL.revokeObjectURL(url);
+          },
+          ctrl.signal,
+          1,
+        );
+      } catch {
+        // Unreadable PDFs are reported when they are converted.
+      }
+    });
+  };
 
   const addFiles = useCallback(
     async (incoming: File[]) => {
@@ -165,8 +193,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
                 : `${det.format ? FORMATS[det.format]?.label + " files aren't" : "This file type isn't"} supported yet. You can still bundle it into a ZIP.`,
           });
         }
+        if (det.format === "pdf" && it.file.size < 150 * 1024 * 1024) probePdf(it.id, it.file);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [tool, update],
   );
 
@@ -383,21 +413,22 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const allResults = useMemo(() => [...items.flatMap((i) => i.results), ...(combine?.results ?? [])], [items, combine]);
   const [zipping, setZipping] = useState(false);
-  const downloadAll = async () => {
-    if (allResults.length === 1) return downloadOne(allResults[0]);
+  const downloadMany = async (list: ResultFile[]) => {
+    if (list.length === 1) return downloadOne(list[0]);
     setZipping(true);
     try {
       const { buildZip } = await import("@/lib/engines/zip");
-      const blob = await buildZip(allResults.map((r) => ({ name: r.name, blob: r.blob })), 1);
+      const blob = await buildZip(list.map((r) => ({ name: r.name, blob: r.blob })), 1);
       downloadBlob(blob, `convero-${new Date().toISOString().slice(0, 10)}.zip`);
-      markDownloaded(allResults.map((r) => r.id));
-      toast(`Downloaded ${allResults.length} files as a ZIP`);
+      markDownloaded(list.map((r) => r.id));
+      toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));
     } finally {
       setZipping(false);
     }
   };
+  const downloadAll = () => downloadMany(allResults);
 
   // Warn before leaving with active jobs or results that were never downloaded.
   const busy = items.some((i) => i.status === "converting" || i.status === "queued") || combine?.status === "converting";
@@ -477,7 +508,34 @@ export function Workspace({ tool }: { tool?: Tool }) {
         </div>
       )}
 
-      {empty ? (
+      {hasEditor && (
+        <div role="tablist" aria-label="Input method" className="flex gap-1 border-b border-line px-3 pt-2">
+          {(
+            [
+              ["editor", "Editor"],
+              ["files", items.length ? `Files (${items.length})` : "Files"],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "relative h-11 px-3 text-sm font-semibold transition-colors duration-[120ms]",
+                mode === m ? "text-fg after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand" : "text-fg-2 hover:text-fg",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {hasEditor && mode === "editor" && tool ? (
+        <DevEditor tool={tool} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
+      ) : empty ? (
         <div className="p-2">
           <div
             onClick={(e) => {
@@ -498,7 +556,6 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <Button variant="primary" size="lg" className="mt-5 min-w-44" onClick={() => inputRef.current?.click()}>
               <Upload size={18} aria-hidden="true" /> Choose files
             </Button>
-            {tool?.category === "developer" && <PasteInput ext={tool.inputs[0]} onFile={(f) => addFiles([f])} />}
             <p className="mt-4 text-balance text-meta text-fg-3">
               <Lock size={14} className="mr-1 inline align-[-2px]" aria-hidden="true" />Files are processed on your device and never uploaded.
             </p>
@@ -560,6 +617,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                 onRemove={() => remove(it.id)}
                 onMove={(d) => move(it.id, d)}
                 onDownload={downloadOne}
+                onDownloadMany={downloadMany}
                 showConvert={!tool || tool.mode === "each"}
               />
             ))}
@@ -582,7 +640,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
             </div>
           )}
 
-          {combine && <CombineCard job={combine} onDownload={downloadOne} onCancel={() => combineController.current?.abort()} />}
+          {combine && <CombineCard job={combine} onDownload={downloadOne} onDownloadMany={downloadMany} onCancel={() => combineController.current?.abort()} />}
 
           <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
             {universal && combineOptions.length > 0 && (
@@ -622,6 +680,11 @@ export function Workspace({ tool }: { tool?: Tool }) {
               )}
             </div>
           </div>
+          {tool?.mode === "combine" && tool.inputs.includes("pdf") && items.some((i) => i.pages != null) && (
+            <p className="tabular -mt-2 px-5 pb-4 text-right text-meta text-fg-3">
+              {items.reduce((n, i) => n + (i.pages ?? 0), 0)} pages in total, in the order shown
+            </p>
+          )}
           {tool?.mode === "combine" && tool.minFiles && items.length < tool.minFiles && (
             <p className="px-5 pb-4 text-right text-meta text-fg-3">Add at least {tool.minFiles} files.</p>
           )}
@@ -731,6 +794,7 @@ function FileRow({
   onRemove,
   onMove,
   onDownload,
+  onDownloadMany,
 }: {
   item: Item;
   index: number;
@@ -745,6 +809,7 @@ function FileRow({
   onRemove: () => void;
   onMove: (dir: -1 | 1) => void;
   onDownload: (r: ResultFile) => void;
+  onDownloadMany: (list: ResultFile[]) => void;
 }) {
   const fmt = item.format ? FORMATS[item.format] : undefined;
   const candidates = universal ? toolsForInput(item.format) : [];
@@ -771,6 +836,7 @@ function FileRow({
           </p>
           <p className="tabular text-meta text-fg-3">
             {fmt?.label ?? "Unknown"} · {formatBytes(item.file.size)}
+            {item.pages != null && ` · ${item.pages} ${item.pages === 1 ? "page" : "pages"}`}
             {item.mismatch && <span className="text-warn"> · extension doesn&apos;t match contents</span>}
           </p>
         </div>
@@ -838,7 +904,7 @@ function FileRow({
         </p>
       )}
 
-      {item.status === "completed" && <ResultList results={item.results} inputSize={item.file.size} inputPreview={item.previewUrl} note={item.note} onDownload={onDownload} />}
+      {item.status === "completed" && <ResultList results={item.results} inputSize={item.file.size} inputPreview={isImage(item.format) ? item.previewUrl : undefined} note={item.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
     </li>
   );
 }
@@ -851,9 +917,31 @@ function SizeDelta({ before, after }: { before: number; after: number }) {
   return diff < 0 ? <span className="font-medium text-success">{pct}% smaller</span> : <span className="font-medium text-warn">{pct}% larger</span>;
 }
 
-function ResultList({ results, inputSize, inputPreview, note, onDownload }: { results: ResultFile[]; inputSize: number; inputPreview?: string; note?: string; onDownload: (r: ResultFile) => void }) {
+function ResultList({
+  results,
+  inputSize,
+  inputPreview,
+  note,
+  onDownload,
+  onDownloadMany,
+}: {
+  results: ResultFile[];
+  inputSize: number;
+  inputPreview?: string;
+  note?: string;
+  onDownload: (r: ResultFile) => void;
+  onDownloadMany: (list: ResultFile[]) => void;
+}) {
   const single = results.length === 1;
   const [showAll, setShowAll] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   // Keep files from the same folder together (ZIP extraction).
   const ordered = results.some((r) => r.name.includes("/")) ? [...results].sort((a, b) => a.name.localeCompare(b.name)) : results;
   const visible = showAll ? ordered : ordered.slice(0, 6);
@@ -867,9 +955,27 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
       )}
       {single && inputPreview && isImage(results[0].format) && <CompareSlider before={inputPreview} after={results[0].url} />}
       {single && ["json", "csv", "txt"].includes(results[0].format) && results[0].blob.size < 5_000_000 && <TextPreview blob={results[0].blob} format={results[0].format} />}
+      {!single && (
+        <div className="mb-1 flex flex-wrap items-center gap-2 px-1 pb-1 pt-0.5">
+          <span className="tabular text-meta text-fg-3">
+            {results.length} files · {formatBytes(results.reduce((n, r) => n + r.blob.size, 0))}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setPicked(picked.size === results.length ? new Set() : new Set(results.map((r) => r.id)))}>
+            {picked.size === results.length ? "Clear selection" : "Select all"}
+          </Button>
+          {picked.size > 0 && (
+            <Button size="sm" className="ml-auto" onClick={() => onDownloadMany(results.filter((r) => picked.has(r.id)))}>
+              <Download size={14} aria-hidden="true" /> Download {picked.size} selected
+            </Button>
+          )}
+        </div>
+      )}
       <ul className="space-y-1">
         {visible.map((r) => (
-          <li key={r.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2">
+          <li key={r.id} className={cn("flex items-center gap-3 rounded-md border bg-surface px-3 py-2", picked.has(r.id) ? "border-brand-border" : "border-line")}>
+            {!single && (
+              <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`Select ${r.name}`} className="size-5 shrink-0 accent-[var(--color-brand)]" />
+            )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold" title={r.name}>
                 {r.name.includes("/") && <span className="font-normal text-fg-3">{r.name.slice(0, r.name.lastIndexOf("/") + 1)}</span>}
@@ -903,7 +1009,7 @@ function ResultList({ results, inputSize, inputPreview, note, onDownload }: { re
   );
 }
 
-function CombineCard({ job, onDownload, onCancel }: { job: CombineJob; onDownload: (r: ResultFile) => void; onCancel: () => void }) {
+function CombineCard({ job, onDownload, onDownloadMany, onCancel }: { job: CombineJob; onDownload: (r: ResultFile) => void; onDownloadMany: (list: ResultFile[]) => void; onCancel: () => void }) {
   const t = getTool(job.toolSlug)!;
   return (
     <div className="border-t border-line px-4 py-4 sm:px-5" aria-live="polite">
@@ -929,7 +1035,7 @@ function CombineCard({ job, onDownload, onCancel }: { job: CombineJob; onDownloa
           {job.error}
         </p>
       )}
-      {job.status === "completed" && <ResultList results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} />}
+      {job.status === "completed" && <ResultList results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
     </div>
   );
 }

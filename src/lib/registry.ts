@@ -172,7 +172,8 @@ tools.push(
     status: "available",
     settings: [
       { key: "crop", label: "Aspect ratio", type: "select", default: "1:1", options: ["1:1", "4:3", "3:2", "16:9", "9:16", "4:5", "21:9"].map((v) => ({ value: v, label: v })) },
-      { key: "anchor", label: "Keep", type: "select", default: "center", options: [{ value: "center", label: "Centre" }, { value: "start", label: "Top or left" }, { value: "end", label: "Bottom or right" }] },
+      { key: "anchor", label: "Keep", type: "select", default: "center", options: [{ value: "center", label: "Centre" }, { value: "start", label: "Top or left" }, { value: "end", label: "Bottom or right" }, { value: "custom", label: "Custom position" }] },
+      { key: "position", label: "Position", type: "range", min: 0, max: 100, step: 1, default: 50, unit: "%", hint: "Or drag the crop area on the preview.", showIf: { key: "anchor", is: "custom" } },
       { key: "format", label: "Output format", type: "select", default: "same", options: [{ value: "same", label: "Same as input" }, { value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }, { value: "webp", label: "WebP" }] },
       quality,
     ],

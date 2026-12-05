@@ -71,3 +71,16 @@ Date: 4 December 2026. Browser: Chromium (Playwright), against `next dev`. Fixtu
 | Trim waveform: start handle to 0.5 s | Start field becomes 0.5; end clamps to the real 2.0 s length |
 | JSON paste, format, copy | Clipboard holds the formatted JSON |
 | Compare slider on PNG to JPG | Before and after shown in place, operable by keyboard |
+
+## Remaining items (5 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Merge PDF with a 3 page and a 2 page file | Rows show 3 and 2 pages with first page thumbnails; "5 pages in total" |
+| Extract ZIP, select one file and download | That file alone; selecting two gives a valid ZIP |
+| Crop 1600 by 1000 to 1:1, position moved by keyboard and by dragging | Keep switches to Custom position; output is 1000 by 1000 |
+| JSON editor: valid input, Sort keys, invalid input | Live formatted output, sorted keys, error with line and column |
+| CSV to JSON editor sample at 390 px | Valid output, no horizontal overflow |
+| axe on merge, ZIP selection, crop and editor views, plus 14 pages | 0 violations |
+| Overflow at 9 widths on 14 pages | None |
+| Full regression | Pass. The test script now waits 0.5 s between downloads, because headless Chromium drops the 11th download when they are fired within milliseconds |

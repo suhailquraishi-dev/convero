@@ -33,6 +33,8 @@ export interface Item {
   note?: string;
   results: ResultFile[];
   previewUrl?: string;
+  /** Page count, for PDFs once read. */
+  pages?: number;
 }
 
 export interface CombineJob {
