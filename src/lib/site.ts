@@ -20,6 +20,21 @@ export const ISSUES_URL = `${REPO_URL}/issues`;
 /** Optional support email. Never hardcoded: set NEXT_PUBLIC_CONTACT_EMAIL to show one. */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
 
+/** Optional address for privacy, security and legal enquiries; falls back to the contact email. */
+export const PRIVACY_EMAIL = process.env.NEXT_PUBLIC_PRIVACY_EMAIL?.trim() || CONTACT_EMAIL;
+
+/**
+ * Where "Request a tool" goes: the contact email when set (private), otherwise the public issue
+ * tracker. Never carries files or file names; the visitor writes the request themselves.
+ */
+export function toolRequestHref(query?: string) {
+  const subject = "Tool request";
+  const body = query ? `I was looking for: ${query.slice(0, 80)}\n\n` : "";
+  if (CONTACT_EMAIL) return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // The tracker is public, so the search text is not copied into it.
+  return `${REPO_URL}/issues/new?title=${encodeURIComponent(`${subject}: `)}`;
+}
+
 /** Legal and trust pages, shared by the footer and the sitemap. */
 export const LEGAL_PAGES = [
   { href: "/about", label: "About" },

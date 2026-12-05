@@ -92,7 +92,7 @@ function breadcrumbLd(items: { name: string; path: string }[]) {
 }
 
 function Ld({ data }: { data: object }) {
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
 }
 
 /** Compact, crawlable links to other tools. */
@@ -145,7 +145,8 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
   const current = !preset ? pairs.find((p) => p.slug === tool.slug) : undefined;
   const labels = Object.fromEntries(pairs.flatMap((p) => [p.from, p.to]).map((f) => [f, label(f)]));
   const hubLinks = HUBS.filter((h) => formats.includes(h.format));
-  const siblings = preset ? PRESETS.filter((p) => p.base === preset.base && p.slug !== preset.slug) : [];
+  // Presets of this tool: the others on a preset page, all of them on the base tool's own page.
+  const siblings = PRESETS.filter((p) => p.base === (preset?.base ?? tool.slug) && p.slug !== preset?.slug);
 
   const crumbs = [
     { href: "/tools", label: "Tools" },
@@ -213,7 +214,7 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
 
         {siblings.length > 0 && (
           <section aria-labelledby="other-presets">
-            <SectionHeading id="other-presets" title="Other sizes" />
+            <SectionHeading id="other-presets" title={preset ? "Other sizes" : "Common sizes"} />
             <ul className="flex flex-wrap gap-2">
               {siblings.map((p) => (
                 <li key={p.slug}>

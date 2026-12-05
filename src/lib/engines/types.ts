@@ -11,6 +11,8 @@ export interface RunResult {
   outputs: Output[];
   /** Honest note about the result, e.g. "Target size not reached". */
   note?: string;
+  /** True when the result does not meet what was asked (for example a size target was missed). */
+  warning?: boolean;
 }
 
 export interface RunContext {

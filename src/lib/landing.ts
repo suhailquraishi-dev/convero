@@ -19,14 +19,17 @@ export interface Preset {
   note: string;
 }
 
-const kb = (n: number): Preset => ({
-  slug: `compress-image-to-${n}kb`,
-  base: "compress-image",
-  title: `Compress image to ${n} KB`,
-  description: `Shrink a JPG, PNG or WebP image to ${n} KB or less, in your browser. The quality is lowered step by step until the file fits, and you see the real size.`,
-  settings: { targetKB: n },
-  note: `The target is ${n} KB. Quality is lowered only as far as needed; if the image still does not fit, Convero tells you the smallest size it reached and you can also set a smaller longest side. Images are never enlarged.`,
-});
+const kb = (n: number): Preset => {
+  const size = n >= 1024 ? `${n / 1024} MB` : `${n} KB`;
+  return {
+    slug: n >= 1024 ? `compress-image-to-${n / 1024}mb` : `compress-image-to-${n}kb`,
+    base: "compress-image",
+    title: `Compress image to ${size}`,
+    description: `Shrink a JPG, PNG or WebP image to ${size} or less, in your browser. The quality is lowered step by step until the file fits, and you see the real size.`,
+    settings: { targetKB: n },
+    note: `The target is ${size}${n >= 1024 ? ` (${n} KB)` : ""}. Quality is lowered only as far as needed; if the image still does not fit, Convero tells you the smallest size it reached and you can also set a smaller longest side. Images are never enlarged.`,
+  };
+};
 
 export const PRESETS: Preset[] = [
   kb(20),
@@ -34,6 +37,7 @@ export const PRESETS: Preset[] = [
   kb(100),
   kb(200),
   kb(500),
+  kb(1024),
   {
     slug: "resize-image-to-1920x1080",
     base: "resize-image",

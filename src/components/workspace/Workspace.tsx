@@ -9,6 +9,7 @@ import {
   Ban,
   CircleAlert,
   CircleCheck,
+  Copy,
   Download,
   FileArchive,
   FileText,
@@ -23,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { detectFile } from "@/lib/detect";
-import { CATEGORIES, FORMATS, IMAGE_INPUTS } from "@/lib/formats";
+import { CATEGORIES, extensionOf, formatFromExtension, FORMATS, IMAGE_INPUTS } from "@/lib/formats";
 import {
   acceptAttribute,
   acceptsFormat,
@@ -36,6 +37,7 @@ import {
   Tool,
   TOOLS,
   toolsForInput,
+  runLabel,
 } from "@/lib/registry";
 import { handoff, takeHandoff } from "@/lib/handoff";
 import { loadSamples, samplesFor } from "@/lib/samples";
@@ -56,7 +58,16 @@ import { DevEditor } from "./DevEditor";
 import type { CombineJob, Item, ResultFile } from "./types";
 
 const MAX_FILES = 100;
-const CONCURRENCY = 2;
+/** Total size of files in the workspace at once. Each tool also has its own per-file limit. */
+const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** Two jobs at a time on capable devices, one on low-memory or low-core devices. */
+function deviceConcurrency() {
+  if (typeof navigator === "undefined") return 1;
+  const cores = navigator.hardwareConcurrency || 2;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  return cores <= 4 || memory <= 2 ? 1 : 2;
+}
 
 const DEFAULT_TARGET: Record<string, string> = {
   png: "png-to-jpg",
@@ -144,6 +155,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
     hasEditor ? "editor" : "files",
   );
   const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (tool) track("tool_viewed", { tool: tool.slug });
+  }, [tool]);
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -208,7 +222,19 @@ export function Workspace({ tool }: { tool?: Tool }) {
           `Only the first ${room} files were added. The limit is ${MAX_FILES} at a time.`,
         );
       else setNotice(null);
-      const fresh: Item[] = incoming.slice(0, room).map((file) => ({
+      let total = itemsRef.current.reduce((n, it) => n + it.file.size, 0);
+      const accepted: File[] = [];
+      for (const f of incoming.slice(0, room)) {
+        if (total + f.size > MAX_TOTAL_BYTES) {
+          setNotice("Some files were not added: together they would be over 2 GB, more than a browser tab can safely hold. Convert these first, then add the rest.");
+          break;
+        }
+        total += f.size;
+        accepted.push(f);
+      }
+      if (!accepted.length) return;
+      track("files_added", { count: accepted.length });
+      const fresh: Item[] = accepted.map((file) => ({
         id: uid(),
         file,
         format: null,
@@ -225,11 +251,12 @@ export function Workspace({ tool }: { tool?: Tool }) {
       );
 
       for (const it of fresh) {
-        const det = await detectFile(it.file).catch(() => ({
-          format: null,
-          mismatch: false,
-          extensionFormat: null,
-        }));
+        // If the bytes can't be read for detection, fall back to the extension; the engine still
+        // validates the real content when it runs.
+        const det = await detectFile(it.file).catch(() => {
+          const byExt = formatFromExtension(extensionOf(it.file.name));
+          return { format: byExt, mismatch: false, extensionFormat: byExt };
+        });
         const previewUrl =
           isImage(det.format) && it.file.size < 40 * 1024 * 1024
             ? URL.createObjectURL(it.file)
@@ -334,7 +361,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
       const target = getTool((e as CustomEvent<{ slug: string }>).detail.slug);
       const current = itemsRef.current;
       if (!target || !current.length) return;
-      const keep = current.filter((i) => acceptsFormat(target, i.format));
+      // A file still being checked has no detected format yet: judge it by its extension.
+      const formatOf = (i: Item) => i.format ?? (i.status === "validating" ? formatFromExtension(extensionOf(i.file.name)) : null);
+      const keep = current.filter((i) => acceptsFormat(target, formatOf(i)));
       const left = current.length - keep.length;
       e.preventDefault();
       if (left) toast(`${left} file${left === 1 ? "" : "s"} can't be used in ${target.title}, so ${left === 1 ? "it stays" : "they stay"} here.`);
@@ -454,7 +483,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
         progress: null,
         error: undefined,
         note: undefined,
+        warning: undefined,
       });
+      track("conversion_started", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
       try {
         const res = await runTool(t, [it.file], it.settings, {
           signal: controller.signal,
@@ -466,10 +497,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
         const results = makeResults(res.outputs);
         update(id, (cur) => {
           revokeAll(cur.results);
-          return { status: "completed", progress: 1, results, note: res.note };
+          return { status: "completed", progress: 1, results, note: res.note, warning: res.warning };
         });
         pushRecent(t.slug);
-        track("conversion_succeeded", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
+        track("conversion_completed", { tool: t.slug, engine: t.engine, format: it.format ?? undefined, sizeRange: sizeRange(it.file.size) });
         setAnnouncement(`${it.file.name} converted.`);
       } catch (e) {
         const cancelled = e instanceof DOMException && e.name === "AbortError";
@@ -494,7 +525,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   // Simple queue: start queued jobs while fewer than CONCURRENCY are running.
   useEffect(() => {
-    let slots = CONCURRENCY - started.current.size;
+    let slots = deviceConcurrency() - started.current.size;
     for (const it of items) {
       if (slots <= 0) break;
       if (it.status === "queued" && !started.current.has(it.id)) {
@@ -598,6 +629,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
     const controller = new AbortController();
     combineController.current = controller;
     const inputBytes = eligible.reduce((n, it) => n + it.file.size, 0);
+    track("conversion_started", { tool: t.slug, engine: t.engine, count: eligible.length });
     setCombine({
       toolSlug: t.slug,
       status: "converting",
@@ -622,10 +654,11 @@ export function Workspace({ tool }: { tool?: Tool }) {
         progress: 1,
         results: makeResults(res.outputs),
         note: res.note,
+        warning: res.warning,
         inputBytes,
       });
       pushRecent(t.slug);
-      track("conversion_succeeded", { tool: t.slug, engine: t.engine, count: res.outputs.length });
+      track("conversion_completed", { tool: t.slug, engine: t.engine, count: res.outputs.length });
       setAnnouncement(`${t.title} finished.`);
     } catch (e) {
       const cancelled = e instanceof DOMException && e.name === "AbortError";
@@ -637,6 +670,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         results: [],
         inputBytes,
       });
+      if (!cancelled) track("conversion_failed", { tool: t.slug, engine: t.engine, count: eligible.length });
       setAnnouncement(
         cancelled ? "Cancelled." : `${t.title} failed. ${describeError(e)}`,
       );
@@ -673,7 +707,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const downloadOne = (r: ResultFile) => {
     downloadBlob(r.blob, r.name);
-    track("download", { format: r.format, count: 1 });
+    track("download_initiated", { format: r.format, count: 1 });
     markDownloaded([r.id]);
     toast(`Downloaded ${r.name}`);
   };
@@ -697,7 +731,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         `convero-${new Date().toISOString().slice(0, 10)}.zip`,
       );
       markDownloaded(list.map((r) => r.id));
-      track("download", { format: "zip", count: list.length });
+      track("download_initiated", { format: "zip", count: list.length });
       toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));
@@ -722,6 +756,28 @@ export function Workspace({ tool }: { tool?: Tool }) {
     return () => window.removeEventListener("beforeunload", handler);
   }, [busy, unsaved]);
 
+  // In-app links skip beforeunload, so ask before a link click leaves unfinished or unsaved work.
+  // The format switcher carries files itself and is not a link.
+  useEffect(() => {
+    if (!busy && !unsaved) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      const msg = busy
+        ? "Files are still being converted. Leave this page and stop them?"
+        : "Some results have not been downloaded. Leave this page and lose them?";
+      if (!window.confirm(msg)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [busy, unsaved]);
+
   // Release object URLs when the workspace unmounts.
   useEffect(
     () => () => {
@@ -737,6 +793,14 @@ export function Workspace({ tool }: { tool?: Tool }) {
   /* -------------------------------- render -------------------------------- */
 
   const readyCount = items.filter(runnable).length;
+  // Name the operation: one tool for every ready file gets its own label ("Convert 3 files to PNG").
+  const readyTools = [...new Set(items.filter(runnable).map((i) => i.toolSlug))];
+  const onlyTool = readyTools.length === 1 ? getTool(readyTools[0]!) : undefined;
+  const runButtonLabel = onlyTool
+    ? runLabel(onlyTool, readyCount)
+    : readyCount > 1
+      ? `Convert ${readyCount} files`
+      : "Convert";
   // Once there is something to download and nothing left to run, Download becomes the primary action.
   const downloadFirst =
     allResults.length > 0 &&
@@ -791,7 +855,8 @@ export function Workspace({ tool }: { tool?: Tool }) {
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
-          addFiles([...(e.target.files ?? [])]);
+          // Choosing files on an editor tool (JSON, CSV) switches it to file mode.
+          addFiles([...(e.target.files ?? [])]).then(() => hasEditor && setMode("files"));
           e.target.value = "";
         }}
       />
@@ -855,7 +920,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         <DropTarget
           tool={tool}
           dragging={dragging}
-          onPick={() => inputRef.current?.click()}
+          onPick={() => (track("file_picker_opened", { tool: tool?.slug }), inputRef.current?.click())}
           onSample={
             tool && samplesFor(tool).length
               ? () =>
@@ -895,7 +960,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                 }
               />
             )}
-            <Button onClick={() => inputRef.current?.click()}>
+            <Button onClick={() => (track("file_picker_opened", { tool: tool?.slug }), inputRef.current?.click())}>
               <Plus size={16} aria-hidden="true" /> Add files
             </Button>
             <Button variant="ghost" onClick={clearAll}>
@@ -1065,6 +1130,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                 <Button
                   variant={downloadFirst ? "secondary" : "primary"}
                   size="lg"
+                  data-testid="run"
                   onClick={() => runCombine(tool, toolSettings)}
                   loading={combine?.status === "converting"}
                   disabled={
@@ -1081,15 +1147,14 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   <Button
                     variant={downloadFirst ? "secondary" : "primary"}
                     size="lg"
+                    data-testid="run"
                     onClick={convertAll}
                     disabled={readyCount === 0}
                     loading={busy && readyCount === 0}
                   >
-                    {readyCount > 1
-                      ? `Convert ${readyCount} files`
-                      : busy && readyCount === 0
-                        ? "Converting"
-                        : "Convert"}
+                    {busy && readyCount === 0
+                      ? "Working"
+                      : runButtonLabel}
                   </Button>
                 )
               )}
@@ -1219,11 +1284,17 @@ function StatusBadge({ item }: { item: Item }) {
       cls: "bg-brand-subtle text-fg",
       icon: <LoaderCircle size={14} className="animate-spin text-brand" />,
     },
-    completed: {
-      text: "Done",
-      cls: "bg-success-soft text-success",
-      icon: <CircleCheck size={14} />,
-    },
+    completed: item.warning
+      ? {
+          text: "Over target",
+          cls: "bg-warn-soft text-warn",
+          icon: <CircleAlert size={14} />,
+        }
+      : {
+          text: "Done",
+          cls: "bg-success-soft text-success",
+          icon: <CircleCheck size={14} />,
+        },
     failed: {
       text: "Failed",
       cls: "bg-danger-soft text-danger",
@@ -1405,13 +1476,13 @@ function FileRow({
                 className={buttonClass({ variant: "ghost", size: "icon" })}
                 aria-label={
                   item.status === "ready"
-                    ? `Convert ${item.file.name}`
-                    : `Convert ${item.file.name} again`
+                    ? `${runLabel(t, 1)}: ${item.file.name}`
+                    : `${runLabel(t, 1)} again: ${item.file.name}`
                 }
                 title={
                   item.status === "ready"
-                    ? "Convert this file"
-                    : "Convert again"
+                    ? runLabel(t, 1)
+                    : `${runLabel(t, 1)} again`
                 }
               >
                 <RefreshCw size={16} />
@@ -1504,11 +1575,54 @@ function FileRow({
           inputSize={item.file.size}
           inputPreview={isImage(item.format) ? item.previewUrl : undefined}
           note={item.note}
+          warning={item.warning}
           onDownload={onDownload}
           onDownloadMany={onDownloadMany}
         />
       )}
     </li>
+  );
+}
+
+/** Pixel size of an image result, read from the output itself. */
+function ImageDims({ url }: { url: string }) {
+  const [dims, setDims] = useState<string | null>(null);
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setDims(`${img.naturalWidth} × ${img.naturalHeight} px`);
+    img.src = url;
+    return () => {
+      img.onload = null;
+    };
+  }, [url]);
+  return dims ? <> · {dims}</> : null;
+}
+
+/** Copy a result: PNG images as images, text formats as text. Hidden where the browser can't. */
+function CopyResult({ r }: { r: ResultFile }) {
+  const toast = useToast();
+  const isText = ["json", "csv", "txt"].includes(r.format) && r.blob.size < 5_000_000;
+  const isPng = r.format === "png" && typeof ClipboardItem !== "undefined";
+  if ((!isText && !isPng) || typeof navigator === "undefined" || !navigator.clipboard) return null;
+  const copy = async () => {
+    try {
+      if (isText) await navigator.clipboard.writeText(await r.blob.text());
+      else await navigator.clipboard.write([new ClipboardItem({ "image/png": r.blob })]);
+      toast("Copied to clipboard");
+    } catch {
+      toast("Copy is blocked in this browser. Download the file instead.", "error");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className={buttonClass({ variant: "ghost", size: "icon" })}
+      aria-label={`Copy ${r.name} to clipboard`}
+      title="Copy to clipboard"
+    >
+      <Copy size={16} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -1530,6 +1644,7 @@ function ResultList({
   inputSize,
   inputPreview,
   note,
+  warning,
   onDownload,
   onDownloadMany,
 }: {
@@ -1538,6 +1653,7 @@ function ResultList({
   inputSize: number;
   inputPreview?: string;
   note?: string;
+  warning?: boolean;
   onDownload: (r: ResultFile) => void;
   onDownloadMany: (list: ResultFile[]) => void;
 }) {
@@ -1549,7 +1665,7 @@ function ResultList({
     const file = new File([r.blob], r.name.slice(r.name.lastIndexOf("/") + 1), {
       type: r.blob.type || FORMATS[r.format]?.mime || "",
     });
-    track("follow_up_opened", { tool: slug, format: r.format });
+    track("next_action_selected", { tool: slug, format: r.format });
     router.push(`/${slug}?from=${handoff([file])}`);
   };
   const nextTools = (format: string) =>
@@ -1576,10 +1692,15 @@ function ResultList({
   return (
     <div className="mt-3 rounded-lg border border-line bg-sunken p-2 sm:ml-14">
       {note && (
-        <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-meta text-fg-2">
+        <p
+          className={cn(
+            "mb-2 flex items-start gap-2 px-2 pt-1 text-meta",
+            warning ? "font-semibold text-warn" : "text-fg-2",
+          )}
+        >
           <CircleAlert
             size={16}
-            className="mt-0.5 shrink-0 text-fg-3"
+            className={cn("mt-0.5 shrink-0", warning ? "text-warn" : "text-fg-3")}
             aria-hidden="true"
           />
           {note}
@@ -1665,6 +1786,7 @@ function ResultList({
                     <SizeDelta before={inputSize} after={r.blob.size} />
                   </>
                 )}
+                {single && isImage(r.format) && <ImageDims url={r.url} />}
               </p>
             </div>
             {nextTools(r.format).length > 0 && (
@@ -1676,8 +1798,10 @@ function ResultList({
                 fileName={r.name}
               />
             )}
+            {single && <CopyResult r={r} />}
             <Button
               variant="secondary"
+              data-testid="download-result"
               onClick={() => onDownload(r)}
               className="max-sm:w-10 max-sm:px-0"
             >
@@ -1765,6 +1889,7 @@ function CombineCard({
           results={job.results}
           inputSize={job.inputBytes}
           note={job.note}
+          warning={job.warning}
           onDownload={onDownload}
           onDownloadMany={onDownloadMany}
         />

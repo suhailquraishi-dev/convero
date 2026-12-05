@@ -6,10 +6,12 @@ import { Clock, CornerDownLeft, Search, Star } from "lucide-react";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { AVAILABLE_TOOLS, getTool, PLANNED_TOOLS, Tool, toolIconFormat } from "@/lib/registry";
 import { getRecent } from "@/lib/recent";
+import { PRESETS } from "@/lib/landing";
 import { getFavourites } from "@/lib/favourites";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { FileIcon } from "./FileIcon";
+import { RequestToolLink } from "./RequestToolLink";
 
 const PaletteContext = createContext<{ open: () => void }>({ open: () => {} });
 export const useCommandPalette = () => useContext(PaletteContext);
@@ -120,7 +122,8 @@ const STOP = new Set([
   "to", "into", "in", "as", "from", "convert", "converter", "converting", "change", "turn", "file", "files", "online", "free",
   "a", "an", "the", "my", "for", "of", "on", "with", "and", "make", "how", "do", "i", "can", "me", "want", "need", "please",
   "tool", "this", "it", "is", "without", "quality", "losing", "fast", "quick", "easy", "way", "best", "get", "out", "of",
-  "some", "all", "one", "single", "several", "multiple",
+  "some", "all", "one", "single", "several", "multiple", "information", "info", "details", "under", "below", "less", "than",
+  "max", "maximum", "within", "exactly", "pixels", "px", "kb", "mb",
 ]);
 
 /** Whole phrases that mean one task, rewritten before the words are read. */
@@ -129,6 +132,8 @@ const PHRASES: [RegExp, string][] = [
   [/\bextract\s+(the\s+)?(audio|sound)\b/g, "video wav"],
   [/\b(video|mp4|mov|webm)\s+(to|into)\s+(audio|sound)\b/g, "video wav"],
   [/\bmake\s+(an?\s+)?(image|photo|picture|jpg|png)s?\s+smaller\b/g, "compress image"],
+  [/\b(under|below|less than|max|maximum|within|to)\s+\d+(\.\d+)?\s*(kb|mb)\b/g, "compress image"],
+  [/\b\d{2,5}\s*[x×]\s*\d{2,5}\b/g, "resize image"],
 ];
 
 /** Every word the search understands, for correcting typos such as "comprss" or "conver". */
@@ -257,6 +262,46 @@ export function searchTools(query: string, list: Tool[] = AVAILABLE_TOOLS) {
     .map((x) => x.t);
 }
 
+export interface Shortcut {
+  title: string;
+  href: string;
+  tool: Tool;
+}
+
+/**
+ * Searches that carry a value ("photo under 100KB", "resize to 1920x1080") open the tool with that
+ * value filled in: the published preset when there is one, otherwise the tool with the value in
+ * its shareable settings. Ranked above plain tool results.
+ */
+export function searchShortcuts(query: string): Shortcut[] {
+  const q = query.trim().toLowerCase();
+  const out: Shortcut[] = [];
+  const size = q.match(/(\d+(?:\.\d+)?)\s*(kb|mb)\b/);
+  if (size) {
+    const kb = Math.round(Number(size[1]) * (size[2] === "mb" ? 1024 : 1));
+    const tool = getTool("compress-image");
+    if (tool && kb >= 5 && kb <= 50_000) {
+      const preset = PRESETS.find((p) => p.base === "compress-image" && p.settings.targetKB === kb);
+      const label = kb >= 1024 && kb % 1024 === 0 ? `${kb / 1024} MB` : `${kb} KB`;
+      out.push({ title: `Compress image to ${label}`, href: preset ? `/${preset.slug}` : `/compress-image?targetKB=${kb}`, tool });
+    }
+  }
+  const dim = q.match(/\b(\d{2,5})\s*[x×]\s*(\d{2,5})\b/);
+  if (dim) {
+    const [w, h] = [Number(dim[1]), Number(dim[2])];
+    const tool = getTool("resize-image");
+    if (tool && w >= 1 && h >= 1 && w <= 16384 && h <= 16384) {
+      const preset = PRESETS.find((p) => p.base === "resize-image" && p.settings.width === w && p.settings.height === h);
+      out.push({
+        title: `Resize image to ${w} × ${h}`,
+        href: preset ? `/${preset.slug}` : `/resize-image?resize=dimensions&width=${w}&height=${h}&fit=cover`,
+        tool,
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * When the search names a pair that only a planned tool covers ("pdf to word", "heic to jpg"),
  * say so above the results, so the closest working tools are never mistaken for it.
@@ -318,6 +363,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const listRef = useRef<HTMLUListElement>(null);
 
   // With no query: favourites, then recently used, then everything else, each under a heading.
+  const shortcuts = useMemo(() => (query.trim() ? searchShortcuts(query) : []), [query]);
   const sections = useMemo(() => {
     if (query.trim()) return [{ label: "", tools: searchTools(query) }];
     const fav = favourites;
@@ -330,7 +376,22 @@ function Palette({ onClose }: { onClose: () => void }) {
     ];
     return list.filter((x) => x.tools.length);
   }, [query, recent, favourites]);
-  const results = useMemo(() => sections.flatMap((x) => x.tools), [sections]);
+  // Value shortcuts ("Compress image to 100 KB") first, then tools.
+  type Entry = { key: string; title: string; href: string; tool: Tool };
+  const results: Entry[] = useMemo(
+    () => [
+      ...shortcuts.map((x) => ({ key: x.href, title: x.title, href: x.href, tool: x.tool })),
+      ...sections.flatMap((x) => x.tools).map((t) => ({ key: t.slug, title: t.title, href: `/${t.slug}`, tool: t })),
+    ],
+    [sections, shortcuts],
+  );
+  // Count searches that find nothing; only the query length is sent, never the words.
+  const empty = query.trim().length > 1 && results.length === 0;
+  useEffect(() => {
+    if (!empty) return;
+    const t = setTimeout(() => track("search_no_result", { queryLength: query.trim().length }), 1200);
+    return () => clearTimeout(t);
+  }, [empty, query]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -345,10 +406,10 @@ function Palette({ onClose }: { onClose: () => void }) {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
-  const go = (t: Tool) => {
+  const go = (e: Entry) => {
     onClose();
-    track("search_selected", { tool: t.slug, position: results.indexOf(t) + 1, queryLength: query.trim().length });
-    router.push(`/${t.slug}`);
+    track("search_selected", { tool: e.tool.slug, position: results.indexOf(e) + 1, queryLength: query.trim().length });
+    router.push(e.href);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -391,19 +452,47 @@ function Palette({ onClose }: { onClose: () => void }) {
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-results"
-            aria-activedescendant={results[active] ? `palette-${results[active].slug}` : undefined}
+            aria-activedescendant={
+              results[active] ? (active < shortcuts.length ? `palette-sc-${active}` : `palette-${results[active].tool.slug}`) : undefined
+            }
           />
           <kbd className="rounded-sm border border-line px-1.5 py-0.5 font-sans text-meta text-fg-3">Esc</kbd>
         </div>
         {query.trim() && results.length > 0 && unavailableNote(query) && (
           <p className="border-b border-line bg-sunken px-4 py-2.5 text-meta text-fg-2" role="status">
-            {unavailableNote(query)}
+            {unavailableNote(query)} <RequestToolLink query={query} />
           </p>
         )}
         <ul id="palette-results" ref={listRef} role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-          {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-3">{noMatch(query)}</li>}
+          {results.length === 0 && (
+            <li className="px-3 py-8 text-center text-sm text-fg-3">
+              {noMatch(query)}
+              <span className="mt-2 block">
+                Need something else? <RequestToolLink query={query} />
+              </span>
+            </li>
+          )}
+          {shortcuts.map((x, i) => (
+            <li
+              key={x.href}
+              id={`palette-sc-${i}`}
+              data-index={i}
+              role="option"
+              aria-selected={i === active}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => go(results[i])}
+              className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm", i === active ? "bg-sunken" : "")}
+            >
+              <FileIcon format={toolIconFormat(x.tool)} size={28} />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold text-fg">{x.title}</span>
+                <span className="ml-2 text-fg-3">Preset</span>
+              </span>
+              {i === active && <CornerDownLeft size={14} className="text-fg-3" aria-hidden="true" />}
+            </li>
+          ))}
           {sections.map((sec, si) => {
-            const offset = sections.slice(0, si).reduce((n, x) => n + x.tools.length, 0);
+            const offset = shortcuts.length + sections.slice(0, si).reduce((n, x) => n + x.tools.length, 0);
             return [
               sec.label ? (
                 <li key={`h-${sec.label}`} className="px-3 pb-1 pt-2 text-meta font-semibold text-fg-3" role="presentation">
@@ -420,7 +509,7 @@ function Palette({ onClose }: { onClose: () => void }) {
                     role="option"
                     aria-selected={i === active}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => go(t)}
+                    onClick={() => go(results[i])}
                     className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm", i === active ? "bg-sunken" : "")}
                   >
                     <FileIcon format={toolIconFormat(t)} size={28} />

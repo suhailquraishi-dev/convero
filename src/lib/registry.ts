@@ -722,6 +722,39 @@ export function toolHeading(t: Tool) {
   return t.kind === "convert" && t.slug.includes("-to-") && !t.destination && t.mode === "each" ? `${t.title} Converter` : t.title;
 }
 
+/**
+ * The label of a tool's run button: what will happen, not a generic "Convert".
+ * "Convert to PNG", "Convert 3 files to PNG", "Compress 2 images", "Extract audio to WAV".
+ */
+export function runLabel(t: Tool, count = 1) {
+  const n = count > 1 ? ` ${count} files` : "";
+  if (t.kind === "convert" && t.mode === "each" && FORMATS[t.output]) {
+    if (t.slug.startsWith("pdf-to-") && t.output !== "txt") return `Convert PDF${n} to ${FORMATS[t.output].label} images`;
+    if (["mp4", "webm", "mov"].some((f) => t.inputs[0] === f)) return `Extract audio${count > 1 ? ` from${n}` : ""} to WAV`;
+    return `Convert${n} to ${FORMATS[t.output].label}`;
+  }
+  const verbs: Record<string, string> = {
+    "compress-image": "Compress",
+    "resize-image": "Resize",
+    "crop-image": "Crop",
+    "rotate-image": "Rotate",
+    "flip-image": "Flip",
+    "remove-image-metadata": "Remove metadata from",
+    "split-pdf": "Split",
+    "rotate-pdf": "Rotate pages in",
+    "extract-pdf-pages": "Extract pages from",
+    "delete-pdf-pages": "Delete pages from",
+    "trim-audio": "Trim",
+    "extract-zip": "Extract",
+  };
+  const verb = verbs[t.slug];
+  if (t.slug === "json-formatter") return count > 1 ? `Format${n}` : "Format JSON";
+  if (!verb) return t.action;
+  const noun = t.category === "image" ? "image" : t.category === "pdf" ? "PDF" : t.category === "audio" ? "audio" : t.slug === "extract-zip" ? "ZIP" : "file";
+  if (count > 1) return `${verb} ${count} ${noun === "audio" ? "audio files" : noun === "image" ? "images" : `${noun}s`}`;
+  return `${verb} ${noun === "audio" ? "audio" : noun}`;
+}
+
 /** For a pair like jpg-to-png, the reverse tool if it exists and works. */
 export function reverseTool(t: Tool) {
   const m = t.slug.match(/^([a-z0-9]+)-to-([a-z0-9]+)$/);

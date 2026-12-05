@@ -8,6 +8,7 @@ import { AVAILABLE_TOOLS, LIVE_CATEGORIES, PLANNED_TOOLS, toolIconFormat } from 
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
 import { noMatch, searchTools, unavailableNote } from "./CommandPalette";
+import { RequestToolLink } from "./RequestToolLink";
 import { FavouriteButton, useFavourites } from "./FavouriteButton";
 
 /** Working tools grouped by category as compact, scannable lists. Planned tools live in <Roadmap />, never here. */
@@ -64,13 +65,16 @@ export function ToolDirectory({ only, headingLevel = 3 }: { only?: Category; hea
 
       {groups.length > 0 && query.trim() && unavailableNote(query) && (
         <p className="mt-4 rounded-md bg-sunken px-4 py-3 text-sm text-fg-2" role="status">
-          {unavailableNote(query)}
+          {unavailableNote(query)} <RequestToolLink query={query} />
         </p>
       )}
 
       {groups.length === 0 && (
         <p className="mt-10 text-center text-body text-fg-2">
           {noMatch(query)}
+          <span className="mt-2 block text-sm">
+            Need something else? <RequestToolLink query={query} />
+          </span>
         </p>
       )}
 

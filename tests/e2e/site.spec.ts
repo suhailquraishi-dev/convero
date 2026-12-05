@@ -1,0 +1,128 @@
+/**
+ * Site-wide checks against the production build: sitemap, metadata, canonicals, redirects, status
+ * codes, broken links, crawlability through plain HTML links, layout widths and accessibility.
+ * HTTP-only checks run once (Chromium project); layout and accessibility run in every browser.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { ALIAS_REDIRECTS } from "../../src/lib/routes";
+import { guard } from "./helpers";
+
+async function sitemapPaths(request: import("@playwright/test").APIRequestContext) {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+}
+
+const attr = (html: string, re: RegExp) => html.match(re)?.[1] ?? null;
+const links = (html: string) =>
+  [...html.matchAll(/<a[^>]+href="([^"#?]*)[^"]*"/g)].map((m) => m[1]).filter((h) => h.startsWith("/") && !h.startsWith("//"));
+
+test.describe("http", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "HTTP checks run once");
+
+  test("robots.txt and sitemap", async ({ request }) => {
+    const robots = await request.get("/robots.txt");
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toMatch(/Sitemap: .*\/sitemap\.xml/);
+    const paths = await sitemapPaths(request);
+    expect(paths.length).toBeGreaterThan(80);
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  test("every sitemap page: 200, one H1, unique title, description, self canonical, Open Graph, valid JSON-LD", async ({ request }) => {
+    const titles = new Map<string, string>();
+    for (const path of await sitemapPaths(request)) {
+      const res = await request.get(path);
+      expect(res.status(), path).toBe(200);
+      const html = await res.text();
+      const title = attr(html, /<title>([^<]+)<\/title>/);
+      expect(title, path).toBeTruthy();
+      expect(titles.has(title!), `${path} duplicates the title of ${titles.get(title!)}`).toBe(false);
+      titles.set(title!, path);
+      expect(attr(html, /<meta name="description" content="([^"]+)"/), path).toBeTruthy();
+      const canonical = attr(html, /<link rel="canonical" href="([^"]+)"/);
+      expect(canonical && new URL(canonical).pathname, path).toBe(path);
+      expect(html, path).toContain('property="og:title"');
+      expect((html.match(/<h1[\s>]/g) ?? []).length, `${path} H1 count`).toBe(1);
+      for (const m of html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)) expect(() => JSON.parse(m[1]), path).not.toThrow();
+      expect(html, path).not.toMatch(/noindex/);
+    }
+  });
+
+  test("aliases redirect permanently to a working page", async ({ request }) => {
+    for (const r of ALIAS_REDIRECTS) {
+      const res = await request.get(r.source, { maxRedirects: 0 });
+      expect(res.status(), r.source).toBe(308);
+      expect(res.headers()["location"], r.source).toBe(r.destination);
+      expect((await request.get(r.destination)).status(), r.destination).toBe(200);
+    }
+  });
+
+  test("unknown, planned and unsupported routes return 404", async ({ request }) => {
+    for (const p of ["/nope", "/heic-to-jpg", "/pdf-to-word", "/wav-to-mp3", "/tools/video", "/compress-image-to-77kb", "/png-to-png"]) {
+      expect((await request.get(p)).status(), p).toBe(404);
+    }
+  });
+
+  test("no broken internal links, and every sitemap page is reachable by links from the homepage", async ({ request }) => {
+    const sitemap = new Set(await sitemapPaths(request));
+    const seen = new Set<string>(["/"]);
+    const queue = ["/"];
+    const broken: string[] = [];
+    while (queue.length) {
+      const path = queue.shift()!;
+      const res = await request.get(path);
+      if (res.status() !== 200) {
+        broken.push(`${path} ${res.status()}`);
+        continue;
+      }
+      if (!(res.headers()["content-type"] ?? "").includes("text/html")) continue;
+      for (const href of links(await res.text())) {
+        const clean = href.replace(/\/$/, "") || "/";
+        if (!seen.has(clean) && !clean.startsWith("/_next") && !/\.\w+$/.test(clean)) {
+          seen.add(clean);
+          queue.push(clean);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+    expect([...sitemap].filter((p) => !seen.has(p)), "sitemap pages with no link to them").toEqual([]);
+  });
+
+  test("shared settings never change the canonical URL", async ({ request }) => {
+    const html = await (await request.get("/resize-image?width=640&height=480")).text();
+    expect(new URL(attr(html, /<link rel="canonical" href="([^"]+)"/)!).pathname).toBe("/resize-image");
+  });
+
+  test("security headers are sent", async ({ request }) => {
+    const h = (await request.get("/")).headers();
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'self'");
+  });
+});
+
+const PAGES = ["/", "/jpg-to-png", "/compress-image-to-100kb", "/png-converter", "/merge-pdf", "/tools", "/privacy"];
+const WIDTHS = [320, 375, 390, 768, 1024, 1440, 1920];
+
+test("no horizontal overflow at any width", async ({ page }) => {
+  await guard(page);
+  for (const w of WIDTHS) {
+    await page.setViewportSize({ width: w, height: 900 });
+    for (const p of PAGES) {
+      await page.goto(p);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(over, `${p} at ${w}px`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test("accessibility: no serious or critical axe violations", async ({ page }) => {
+  await guard(page);
+  for (const p of PAGES) {
+    await page.goto(p);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).exclude(".adsbygoogle").analyze();
+    const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(serious.map((v) => `${p}: ${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+  }
+});

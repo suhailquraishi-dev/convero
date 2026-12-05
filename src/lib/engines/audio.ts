@@ -1,4 +1,4 @@
-import { sniffSampleRate } from "./audio-rate";
+import { hasAudioTrack, sniffSampleRate } from "./audio-rate";
 import type { Settings, Tool } from "../registry";
 import { baseName, throwIfAborted, UserError } from "../utils";
 import type { RunContext, RunResult } from "./types";
@@ -41,6 +41,18 @@ export function encodeWav(buffer: AudioBuffer): Blob {
   return new Blob([out], { type: "audio/wav" });
 }
 
+/** Some browsers never settle decodeAudioData for unreadable input; give up after a while. */
+const DECODE_TIMEOUT_MS = 60_000;
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("decode timeout")), DECODE_TIMEOUT_MS);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    );
+  });
+}
+
 export async function runAudio(tool: Tool, files: File[], s: Settings, ctx: RunContext): Promise<RunResult> {
   if (!canDecodeAudio()) throw new UserError("Your browser can't decode audio. Try a recent Chrome, Edge, Firefox or Safari.");
   const file = files[0];
@@ -50,6 +62,9 @@ export async function runAudio(tool: Tool, files: File[], s: Settings, ctx: RunC
 
   // Browsers resample while decoding, to the decoding context's rate. Decoding at the file's own
   // rate (read from its header) keeps "Keep original" true; unknown headers fall back to the browser's rate.
+  if (!hasAudioTrack(bytes)) {
+    throw new UserError("This file has no sound track, so there is no audio to extract.");
+  }
   const nativeRate = sniffSampleRate(bytes);
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   let ac: BaseAudioContext | null = null;
@@ -58,10 +73,10 @@ export async function runAudio(tool: Tool, files: File[], s: Settings, ctx: RunC
     try {
       if (!nativeRate) throw new Error("unknown rate");
       ac = new OfflineAudioContext(1, 1, nativeRate);
-      decoded = await ac.decodeAudioData(bytes.slice(0));
+      decoded = await withTimeout(ac.decodeAudioData(bytes.slice(0)));
     } catch {
       ac = new Ctx();
-      decoded = await ac.decodeAudioData(bytes);
+      decoded = await withTimeout(ac.decodeAudioData(bytes));
     }
   } catch {
     throw new UserError(

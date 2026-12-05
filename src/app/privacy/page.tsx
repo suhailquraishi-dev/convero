@@ -1,3 +1,4 @@
+import { ANALYTICS_EVENTS, ANALYTICS_PROVIDER } from "@/lib/analytics";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/Prose";
@@ -31,11 +32,28 @@ export default function Privacy() {
         </li>
       </ul>
 
-      <h2>No accounts and no analytics</h2>
-      <p>
-        Convero has no accounts, sign-up or newsletter, and does not ask for your name or email to use the tools. It does not currently run analytics. If
-        analytics are ever added, this page will be updated first, and they will never include file contents, file names or file metadata.
-      </p>
+      {ANALYTICS_PROVIDER ? (
+        <>
+          <h2>No accounts; privacy-friendly usage statistics</h2>
+          <p>
+            Convero has no accounts, sign-up or newsletter, and does not ask for your name or email to use the tools. To learn which tools are used and where
+            they fail, Convero counts a small set of events with {ANALYTICS_PROVIDER}: {ANALYTICS_EVENTS.map((e) => e.replace(/_/g, " ")).join(", ")}.
+          </p>
+          <p>
+            Each event carries at most the tool name, the file format, the number of files, a coarse size range (for example 1 to 10 MB) and, for searches,
+            the length of the query and the position of the result picked. File contents, file names, folder paths, document metadata, the words you search
+            for and anything you type are never sent. A download is counted when it starts; browsers do not report whether the file was saved.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>No accounts and no analytics</h2>
+          <p>
+            Convero has no accounts, sign-up or newsletter, and does not ask for your name or email to use the tools. It does not currently run analytics. If
+            analytics are ever added, this page will be updated first, and they will never include file contents, file names or file metadata.
+          </p>
+        </>
+      )}
 
       <h2>Hosting</h2>
       <p>
