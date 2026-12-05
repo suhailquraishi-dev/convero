@@ -168,3 +168,30 @@ These are local lab numbers, not field data. Raw runs: `docs/media/phase5/perf-*
 Media in `docs/media/phase5/`: `before-*` (live site and its animation), `after-sequence.mp4` (one full 30 s loop), `after-desktop.mp4`, `after-mobile.mp4`, `sequence-frames.png` (a frame every 0.7 s), `state-*` (uploader states at 1440 and 390 px), `P1-*`, `P2-*` and `cmp-1280.png` (the two compositions).
 
 Not tested: Safari and Firefox, real phones and touch input (the paste hint is hidden by a `pointer: coarse` media query, not checked on a device), frame rate on low-end hardware, and clipboard paste of files copied in a file manager (browser support varies; pasted images work in Chromium).
+
+## Frontend refinement, phase 2 (5 December 2026, branch `claude/refine-p2`)
+
+Playwright with Chromium only.
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `next build` | Pass |
+| Overflow on 14 pages at 320, 375, 390, 430, 768, 1024, 1280, 1440, 1920 px | None (the first run found the new one-line cards and the favourite button overflowing at 320 to 430 px; both fixed) |
+| axe on 14 pages and on menu, palette, queue, picker and results states | 0 violations |
+| Conversion regression: both suites, assist, editor, Continue, Too large, real drag and drop | Pass, no page errors. Test scripts now open "More options" before using advanced fields |
+| Network during seven conversions (production build) | Only GETs for the site's own scripts, the PDF worker, `blob:` URLs and page prefetches. No POST, no request bodies |
+| Favourites | Star on a tool page sets `aria-pressed`; the tool appears under Favourites in the palette, as a filter on `/tools`, and in "Your tools" on the homepage |
+| Search phrases | "make my photo smaller" gives Compress image and Resize image; "extract audio from video" gives MP4, WebM and MOV to WAV; "join pdfs" gives Merge PDF; "iphone video sound" gives MOV to WAV; "make pdf smaller" says Compress PDF is planned and not available |
+| Hero | Four scenes (PNG to JPG, MP3 to WAV, PDF to PNG, CSV to JSON), 6.0 s each, 24 s loop (`docs/media/refine2/hero-sequence-frames.png`) |
+
+Performance, homepage, production build, 4x CPU slowdown, median of 5 runs:
+
+| Metric | Hero v5 (main before) | Phase 2, ad domains blocked | Phase 2, with the AdSense script |
+| --- | --- | --- | --- |
+| LCP | 180 ms | 188 ms | 196 ms |
+| CLS | 0.0006 | 0.0007 | 0.0007 |
+| Total blocking time | 106 ms | 113 ms | 284 ms |
+| INP | 112 ms | 120 ms | 128 ms |
+| JavaScript | 200 KB | 203 KB | 464 KB |
+
+The Phase 2 changes themselves cost about 3 KB. Google's ad script adds about 260 KB and 170 ms of blocking time; how and when it loads is handled in the AdSense readiness work.

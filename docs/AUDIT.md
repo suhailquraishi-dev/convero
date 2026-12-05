@@ -135,3 +135,21 @@ Findings on the live site before this branch (`docs/media/phase5/before-*`):
 - The privacy section claimed offline use, but every tool failed once the connection dropped, because engines load on demand.
 
 Changes: a two-column hero with the uploader below both columns; a 27.6 s, four-scene animation in which the file visibly changes as it crosses the engine gate; illustrated file objects with real content; an uploader with a defined target, formats disclosure, platform paste shortcut and a "Convert another file" action; engines warm up when a tool page idles or a file is added, so conversions keep working offline, and the offline claim now says exactly when that is true.
+
+## Frontend refinement, phase 2 audit (5 December 2026)
+
+Every route was captured at 1440 and 390 px (`docs/media/refine2/before-*`), and the code was scanned for one-off values.
+
+Findings:
+
+- Spacing: a 112 to 160 px gap between the hero and the first section on the homepage; tool pages left a large gap between the workspace and the supporting content.
+- Tool pages: the workspace was capped at 1040 px inside a 1200 px container, leaving an empty strip on the right.
+- Repetition: tool cards repeated two to three lines of description, so "Related tools" and "Popular tools" read as walls of near-identical text.
+- Typography: nine arbitrary font sizes in components (hero, lead, uploader title, code, keyboard keys), and the display weight (700) differed from the hero (600).
+- Colour: six raw hex colours in components (toast icons, JSON syntax colours).
+- Icons: interface icons used seven sizes (13, 14, 15, 16, 18, 20, 24).
+- Options: resize, sample rate, channels and trimming were always expanded on every conversion, even when most people never change them.
+- Discovery: no favourites; a search that matched only a planned tool showed a bare "no match".
+- Advertising: no prepared, layout-safe slots.
+
+Changes are listed in `docs/DESIGN.md` (Typeface, Tool discovery, Tool cards, Options, Advertising slots).
