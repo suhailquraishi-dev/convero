@@ -111,3 +111,25 @@ Everything below was run against the dev server on branch `redesign` with Playwr
 A recording of the homepage animation is in `docs/media/hero-animation.mp4`.
 
 Not tested: real memory exhaustion near the size limits (the limits are conservative estimates, not measured per device), touch gestures on real phones, and screen reader output beyond the accessibility tree.
+
+## Phase 4: hero and upload (5 December 2026)
+
+Run on the dev server with Playwright and Chromium only. No Safari, Firefox or real devices.
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `next build` | Pass |
+| Overflow on 14 pages at 320, 375, 390, 430, 768, 1024, 1280, 1440, 1920 px | None |
+| axe on 14 pages and on menu, palette, queue, picker and results states | 0 violations |
+| Full conversion regression (both suites), assist, editor, Continue and Too large checks | Pass, no page errors |
+| Real drag and drop (DataTransfer events) on the homepage and Merge PDF | "Release to add files" while dragging; both files added on drop |
+| Invalid drag (a TXT file over Merge PDF) | Amber state, "Merge PDF takes PDF files." |
+| Animation timing, from screenshots every second over 40 s and a 77 s screencast | Inputs readable about 1.7 s, result held about 3.6 s, scenario every 9.6 s, smooth seam between rotations |
+| Animation size | 600 by 152 at 768 px and up, 288 by 116 at 320 px |
+| Layout shift over 7 s | 0.000006 |
+| Reduced motion | Complete still frame, no motion, no pause button |
+| Pause button, off screen, files in the workspace | Paused in each case; the animation folds away with files and returns when they are cleared |
+
+Recordings: `docs/media/phase4/hero-animation-two-loops.mp4` (two full rotations), `hero-fold-1440.mp4`, `hero-fold-390.mp4`.
+
+Not tested: frame rate on low-end phones, Safari's support for the individual `translate`, `rotate` and `scale` properties inside keyframes (supported since Safari 14.1, but not checked here), and touch devices.

@@ -635,26 +635,13 @@ export function toolsForCategory(category: Category) {
 const MB = 1024 * 1024;
 
 /**
- * Largest input each engine handles reliably in a browser tab. Audio is low
- * because decoding expands it roughly tenfold in memory; images are bounded by
- * canvas memory. These are honest limits, checked before any work starts.
+ * A plain message if this file is over the tool's limit, otherwise null. The
+ * limit is the same `maxSizeMB` the tool page advertises; it is set per engine
+ * from what a browser tab handles reliably (audio decodes to many times its size).
  */
-export const SIZE_LIMITS: Record<Category, number> = {
-  image: 150 * MB,
-  pdf: 500 * MB,
-  audio: 250 * MB,
-  video: 500 * MB,
-  document: 200 * MB,
-  developer: 100 * MB,
-  archive: 1024 * MB,
-  font: 50 * MB,
-};
-
-/** A plain message if this file is too large for the tool, otherwise null. */
 export function sizeProblem(tool: Tool | undefined, size: number): string | null {
   if (!tool) return null;
-  // Audio extraction from video files uses the audio engine's limit.
-  const limit = SIZE_LIMITS[tool.category];
+  const limit = tool.maxSizeMB * MB;
   if (size <= limit) return null;
   const mb = (n: number) => (n >= 1024 * MB ? `${(n / 1024 / MB).toFixed(1)} GB` : `${Math.round(n / MB)} MB`);
   return `This file is ${mb(size)}. ${tool.title} works on files up to ${mb(limit)} in a browser tab, so it would likely run out of memory. Try a smaller file.`;

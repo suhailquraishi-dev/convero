@@ -70,6 +70,8 @@ One custom family for every file in the product: tool cards, the directory, sear
 - a small glyph for the family (mountain for images, text lines for PDF and documents, bars for audio, play for video, zipper for archives, `</>` for code, "Aa" for fonts),
 - the extension on a band that overhangs the left edge, so the format is readable at 24 px.
 
+Data files show their structure: a small table for CSV, braces for JSON. `stacked` draws two sheets behind the file, for results made from several files (a merged PDF, a ZIP).
+
 | Family | Colour |
 | --- | --- |
 | Image | `#d9480f` |
@@ -91,31 +93,75 @@ Use at 24, 32, 40 or 48 px (or `size="100%"` inside a sized box). Icons are deco
 | Menus, popovers | 160 ms | ease-out |
 | Dialogs, sheets, new queue rows | 200 ms | ease-out |
 | Success ("Done" badge settles) | 220 ms | `cubic-bezier(.34,1.56,.64,1)` |
-| Hero file movement | 950 ms | `cubic-bezier(.65,0,.35,1)` |
+| Hero file travel | 1250 ms | X `cubic-bezier(.6,0,.25,1)`, Y `cubic-bezier(.35,0,.15,1)` |
+| Hero output reveal | 850 ms | `cubic-bezier(.2,.7,.2,1)` |
 
 Apart from progress indicators, the hero animation is the only thing that moves on its own. `prefers-reduced-motion` turns all motion off; the hero then shows one still frame.
 
+## Homepage hero
+
+One centred composition on a single axis, in this order:
+
+1. Headline, "Your files. Transformed." (34 px mobile, 54 px desktop, 700, tracking -0.035em)
+2. One supporting line: "Convert, compress and edit images, PDFs, audio and data. All in your browser." (15 to 16 px)
+3. The conversion animation (600 by 152 px desktop, full width by 116 px mobile)
+4. The drop zone, which is the primary action (max 840 px)
+5. One trust line: Files stay on your device · No sign-up · N tools
+6. Popular conversion shortcuts as small pills
+
+The headline promises transformation, not universal compatibility; the supporting line names the families that work. A visually hidden paragraph states the tool count and that nothing is uploaded, for screen readers and search.
+
+When files are added, the animation folds away (300 ms height and opacity) and pauses, so the workspace sits under the headline and nothing moves during work. Clearing the files brings it back.
+
 ## Hero conversion animation
 
-`src/components/hero/HeroConversionAnimation.tsx`, driven by `src/components/hero/scenes.ts`.
+`src/components/hero/HeroConversionAnimation.tsx`, driven by `src/components/hero/scenes.ts`. Direction A ("universal transformation") was chosen over B (files morphing in place) and C (a continuous one-at-a-time stream); see `docs/media/phase4/exploration-*.png`. B could not show operations that change the number of files and left the mark idle; C rarely showed a complete picture and read as a loading indicator when paused.
 
-Files of several kinds arrive on the left, move into the Convero mark and come out converted on the right. Four scenes loop in about 12.6 s (three beats of 1.05 s each):
+### Storyboard (one scenario, about 9.6 s)
 
-1. PNG, SVG, JPG become JPG, PNG, WebP (Convert)
-2. Two PDFs become one (Merge)
-3. A large JPG becomes a smaller JPG (Compress)
-4. MP3 to WAV and CSV to JSON (Convert)
+| Time | Stage |
+| --- | --- |
+| 0 to 1.2 s | Inputs slide in from the left, 140 ms apart, while the previous result clears to the right |
+| to 2.7 s | Hold: the incoming files are readable (about 1.7 s) |
+| 2.7 s | Files travel to the mark one by one: 1.25 s each, 330 ms apart, on curves (X and Y are eased separately) |
+| 3.95 s | Each file passes behind the white disc (masking); the ring starts to draw and the symbol gives one 0.9 press |
+| +250 ms | Its output emerges from the mark and settles on the right (850 ms), on the same row as its input |
+| to 9.3 s | Hold the finished result (about 3.6 s). Inputs stay as grey ghosts, so the still frame shows which file became which |
+| 9.3 s | The result drifts out and fades (900 ms) while the next scenario's files arrive |
 
-Rules:
+Scenarios rotate: Convert (PNG to JPG, MP3 to WAV, CSV to JSON), Compress (example sizes, labelled as an example), Merge (three PDFs into one), Bundle (three files into a ZIP). A full rotation takes about 38 s. Two more (PDF pages to JPG, ZIP extraction) are defined in `EXTRA_SCENES`.
 
-- **Only real tools.** `validScenes()` drops any scene whose tool is not available in the registry and checks every input/output pair. HEIC and MP3 output never appear. Add scenes to `HERO_SCENES` (spare ones are in `EXTRA_SCENES`) as engines ship.
-- **The mark is the official symbol**, never redrawn, never spun. It gets a short press (scale 0.88) and a ring that draws once as files enter.
-- **Every held frame tells the truth.** A scene's inputs and outputs never share the stage with another scene's files; the first frame shows scene 1's inputs and outputs together so a still screenshot reads correctly.
-- **No layout shift.** The box is a fixed 104 px (mobile) or 132 px (640 px and up) and is laid out with container query units, so the server HTML is already in position before JavaScript runs.
-- **Pauses** when less than 20% is on screen, when the tab is hidden, and with the Pause button (outside the decorative region, keyboard reachable). Reduced motion: still frame, no button.
-- **Hidden from assistive technology** (`aria-hidden`). The page has the same information as text (a visually hidden summary under the heading, plus metadata).
+### Rules
 
-Explorations: three directions were built on a temporary page (removed before launch; see git history at c0f5b65): A, a mixed stream through the mark (chosen); B, one file at a time with labelled pairs (clear but too narrow to show range); C, batches (close to A but busier). A recording of the final loop is in `docs/media/hero-animation.mp4`.
+- **Only real tools.** `validScenes()` checks every input and output against the registry; a scenario whose tool is not available is dropped. HEIC and MP3 output never appear.
+- **The official symbol**, never redrawn or spun. Its only motion is one short press per scenario; the ring around it is the progress of the scenario and stays drawn while the result holds.
+- **Lanes** are dotted grey; a thin red line draws along each lane as its file travels. No glow, no particles, no pulsing.
+- **One clock.** Every element's delay is computed from the scenario start, and scenario changes come from CSS clocks (`hx-next`, `hx-life`), so pausing freezes the whole story at once.
+- **No layout shift.** Fixed height; positions use container query units, so the server HTML is already laid out. Measured CLS over 7 s: 0.000006.
+- **Pauses** off screen, in hidden tabs, while the converter has files, and with the Pause button. Reduced motion shows the complete Convert scenario as a still frame (`docs/media/phase4/reduced-motion-frame.png`).
+- **Hidden from assistive technology**; the page says the same in text.
+- **Mobile** is its own composition: 40 px files (52 px from 440 px of width), a shorter caption ("Images, audio and data"), same story.
+
+## Drop zone
+
+A single white surface with a 1.5 px dashed border: no nested boxes. 208 to 220 px tall.
+
+| Element | Spec |
+| --- | --- |
+| Icon | 40 px circle, red arrow on Convero Red subtle |
+| Heading | "Drop your files here", 21 px, 600 |
+| Button | "Choose files", 50 px high, 16 px text, 10 px radius, primary red |
+| Hint | "or paste from your clipboard" in 14 px, then the accepted formats in a lighter tone |
+
+| State | Treatment |
+| --- | --- |
+| Default | Dashed `line-strong` border, faint shadow |
+| Hover | Border darkens; no scaling |
+| Files held over the page | Red dashed border, red-tinted surface, 4 px soft red ring, "Release to add files", the arrow lifts twice |
+| Files that cannot be used here (tool pages, judged from the MIME types the browser exposes) | Amber surface, block icon, "These files can't be used here" and what the tool takes. Unknown types count as valid; the real check runs on drop |
+| Files added | The workspace replaces the zone in place; on the homepage the animation folds away |
+
+Trust and privacy sit under the zone, not inside it.
 
 ## Brand assets
 

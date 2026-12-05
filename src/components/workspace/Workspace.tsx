@@ -13,7 +13,6 @@ import {
   FileArchive,
   FileText,
   LoaderCircle,
-  Lock,
   Plus,
   RefreshCw,
   SlidersHorizontal,
@@ -24,7 +23,18 @@ import {
 } from "lucide-react";
 import { detectFile } from "@/lib/detect";
 import { FORMATS, IMAGE_INPUTS } from "@/lib/formats";
-import { acceptAttribute, acceptsFormat, AVAILABLE_TOOLS, defaultSettings, getTool, Settings, sizeProblem, Tool, TOOLS, toolsForInput } from "@/lib/registry";
+import {
+  acceptAttribute,
+  acceptsFormat,
+  AVAILABLE_TOOLS,
+  defaultSettings,
+  getTool,
+  Settings,
+  sizeProblem,
+  Tool,
+  TOOLS,
+  toolsForInput,
+} from "@/lib/registry";
 import { handoff, takeHandoff } from "@/lib/handoff";
 import { describeError, runTool } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
@@ -75,8 +85,15 @@ function initialSettings(tool: Tool | undefined): Settings {
   return tool ? { ...defaultSettings(tool), ...(tool.preset ?? {}) } : {};
 }
 
-function makeResults(outputs: { blob: Blob; name: string; format: string }[]): ResultFile[] {
-  return outputs.map((o) => ({ ...o, id: uid(), url: URL.createObjectURL(o.blob), downloaded: false }));
+function makeResults(
+  outputs: { blob: Blob; name: string; format: string }[],
+): ResultFile[] {
+  return outputs.map((o) => ({
+    ...o,
+    id: uid(),
+    url: URL.createObjectURL(o.blob),
+    downloaded: false,
+  }));
 }
 
 function revokeAll(results: ResultFile[]) {
@@ -84,19 +101,44 @@ function revokeAll(results: ResultFile[]) {
 }
 
 function isImage(format: string | null | undefined) {
-  return !!format && ["png", "jpg", "webp", "gif", "bmp", "svg", "avif", "ico"].includes(format);
+  return (
+    !!format &&
+    ["png", "jpg", "webp", "gif", "bmp", "svg", "avif", "ico"].includes(format)
+  );
+}
+
+/**
+ * Whether a drag can be used here, from the MIME types the browser exposes
+ * during the drag. Unknown types count as valid: the real check runs on drop.
+ * The universal converter takes anything (unsupported files can still be zipped).
+ */
+function classifyDrag(dt: DataTransfer, tool?: Tool): "valid" | "invalid" {
+  if (!tool || tool.inputs.includes("any")) return "valid";
+  const types = [...dt.items]
+    .filter((i) => i.kind === "file")
+    .map((i) => i.type);
+  if (!types.length || types.some((t) => !t)) return "valid";
+  const ok = new Set(tool.inputs.map((f) => FORMATS[f]?.mime).filter(Boolean));
+  if (tool.inputs.some((f) => FORMATS[f]?.category === "audio"))
+    types.forEach((t) => t.startsWith("audio/") && ok.add(t));
+  return types.some((t) => ok.has(t)) ? "valid" : "invalid";
 }
 
 export function Workspace({ tool }: { tool?: Tool }) {
   const universal = !tool;
   const [items, setItems] = useState<Item[]>([]);
   const [combine, setCombine] = useState<CombineJob | null>(null);
-  const [toolSettings, setToolSettings] = useState<Settings>(() => initialSettings(tool));
+  const [toolSettings, setToolSettings] = useState<Settings>(() =>
+    initialSettings(tool),
+  );
   const [dialogFor, setDialogFor] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  /** A file drag over the page: "valid", or "invalid" when every dragged type is one this tool cannot take. */
+  const [dragging, setDragging] = useState<false | "valid" | "invalid">(false);
   const toast = useToast();
   const hasEditor = tool?.category === "developer";
-  const [mode, setMode] = useState<"editor" | "files">(hasEditor ? "editor" : "files");
+  const [mode, setMode] = useState<"editor" | "files">(
+    hasEditor ? "editor" : "files",
+  );
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -108,9 +150,18 @@ export function Workspace({ tool }: { tool?: Tool }) {
     itemsRef.current = items;
   }, [items]);
 
-  const update = useCallback((id: string, patch: Partial<Item> | ((it: Item) => Partial<Item>)) => {
-    setItems((list) => list.map((it) => (it.id === id ? { ...it, ...(typeof patch === "function" ? patch(it) : patch) } : it)));
-  }, []);
+  const update = useCallback(
+    (id: string, patch: Partial<Item> | ((it: Item) => Partial<Item>)) => {
+      setItems((list) =>
+        list.map((it) =>
+          it.id === id
+            ? { ...it, ...(typeof patch === "function" ? patch(it) : patch) }
+            : it,
+        ),
+      );
+    },
+    [],
+  );
 
   /* ----------------------------- adding files ----------------------------- */
 
@@ -127,7 +178,8 @@ export function Workspace({ tool }: { tool?: Tool }) {
           48,
           (n) => update(id, { pages: n }),
           (_, url) => {
-            if (itemsRef.current.some((i) => i.id === id)) update(id, { previewUrl: url });
+            if (itemsRef.current.some((i) => i.id === id))
+              update(id, { previewUrl: url });
             else URL.revokeObjectURL(url);
           },
           ctrl.signal,
@@ -147,7 +199,10 @@ export function Workspace({ tool }: { tool?: Tool }) {
         setNotice(`You can add up to ${MAX_FILES} files at a time.`);
         return;
       }
-      if (incoming.length > room) setNotice(`Only the first ${room} files were added. The limit is ${MAX_FILES} at a time.`);
+      if (incoming.length > room)
+        setNotice(
+          `Only the first ${room} files were added. The limit is ${MAX_FILES} at a time.`,
+        );
       else setNotice(null);
       const fresh: Item[] = incoming.slice(0, room).map((file) => ({
         id: uid(),
@@ -161,11 +216,20 @@ export function Workspace({ tool }: { tool?: Tool }) {
         results: [],
       }));
       setItems((list) => [...list, ...fresh]);
-      setAnnouncement(`${fresh.length} file${fresh.length === 1 ? "" : "s"} added.`);
+      setAnnouncement(
+        `${fresh.length} file${fresh.length === 1 ? "" : "s"} added.`,
+      );
 
       for (const it of fresh) {
-        const det = await detectFile(it.file).catch(() => ({ format: null, mismatch: false, extensionFormat: null }));
-        const previewUrl = isImage(det.format) && it.file.size < 40 * 1024 * 1024 ? URL.createObjectURL(it.file) : undefined;
+        const det = await detectFile(it.file).catch(() => ({
+          format: null,
+          mismatch: false,
+          extensionFormat: null,
+        }));
+        const previewUrl =
+          isImage(det.format) && it.file.size < 40 * 1024 * 1024
+            ? URL.createObjectURL(it.file)
+            : undefined;
         if (tool) {
           const ok = acceptsFormat(tool, det.format);
           const big = ok ? sizeProblem(tool, it.file.size) : null;
@@ -178,14 +242,19 @@ export function Workspace({ tool }: { tool?: Tool }) {
             error: big
               ? big
               : ok
-              ? undefined
-              : `${tool.title} accepts ${tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files. This looks like ${det.format ? FORMATS[det.format]?.label ?? det.format.toUpperCase() : "an unknown type"}.`,
+                ? undefined
+                : `${tool.title} accepts ${tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files. This looks like ${det.format ? (FORMATS[det.format]?.label ?? det.format.toUpperCase()) : "an unknown type"}.`,
           });
         } else {
           const candidates = toolsForInput(det.format);
           const preferred = det.format ? DEFAULT_TARGET[det.format] : undefined;
-          const chosen = candidates.find((t) => t.slug === preferred) ?? candidates[0];
-          const soon = det.format ? TOOLS.find((t) => t.status === "soon" && t.inputs.includes(det.format!)) : undefined;
+          const chosen =
+            candidates.find((t) => t.slug === preferred) ?? candidates[0];
+          const soon = det.format
+            ? TOOLS.find(
+                (t) => t.status === "soon" && t.inputs.includes(det.format!),
+              )
+            : undefined;
           const big = sizeProblem(chosen, it.file.size);
           update(it.id, {
             format: det.format,
@@ -198,13 +267,14 @@ export function Workspace({ tool }: { tool?: Tool }) {
             error: big
               ? big
               : chosen
-              ? undefined
-              : soon
-                ? `${soon.title} is coming soon. You can still bundle this file into a ZIP.`
-                : `${det.format ? FORMATS[det.format]?.label + " files aren't" : "This file type isn't"} supported yet. You can still bundle it into a ZIP.`,
+                ? undefined
+                : soon
+                  ? `${soon.title} is coming soon. You can still bundle this file into a ZIP.`
+                  : `${det.format ? FORMATS[det.format]?.label + " files aren't" : "This file type isn't"} supported yet. You can still bundle it into a ZIP.`,
           });
         }
-        if (det.format === "pdf" && it.file.size < 150 * 1024 * 1024) probePdf(it.id, it.file);
+        if (det.format === "pdf" && it.file.size < 150 * 1024 * 1024)
+          probePdf(it.id, it.file);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -217,18 +287,20 @@ export function Workspace({ tool }: { tool?: Tool }) {
     if (!id) return;
     const files = takeHandoff(id);
     window.history.replaceState(null, "", window.location.pathname);
-    if (files?.length) addFiles(files).then(() => hasEditor && setMode("files"));
+    if (files?.length)
+      addFiles(files).then(() => hasEditor && setMode("files"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Page-wide drag and drop: files can be dropped anywhere on the page.
   useEffect(() => {
     let depth = 0;
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    const hasFiles = (e: DragEvent) =>
+      !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       depth++;
-      setDragging(true);
+      setDragging(classifyDrag(e.dataTransfer!, tool));
     };
     const over = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -257,14 +329,44 @@ export function Workspace({ tool }: { tool?: Tool }) {
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("drop", drop);
     };
-  }, [addFiles]);
+  }, [addFiles, tool]);
+
+  // Tell the page whether the converter is in use, so decoration (the hero animation) can step aside.
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("convero:workspace", {
+        detail: { active: items.length > 0 },
+      }),
+    );
+  }, [items.length]);
+  useEffect(
+    () => () =>
+      void window.dispatchEvent(
+        new CustomEvent("convero:workspace", { detail: { active: false } }),
+      ),
+    [],
+  );
 
   // Clipboard paste: images copied from screenshots or other apps.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      const files = [...(e.clipboardData?.files ?? [])].map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], `pasted-${Date.now()}-${i + 1}.${f.type.split("/")[1] || "bin"}`, { type: f.type })));
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return;
+      const files = [...(e.clipboardData?.files ?? [])].map((f, i) =>
+        f.name && f.name !== "image.png"
+          ? f
+          : new File(
+              [f],
+              `pasted-${Date.now()}-${i + 1}.${f.type.split("/")[1] || "bin"}`,
+              { type: f.type },
+            ),
+      );
       if (files.length) {
         e.preventDefault();
         addFiles(files);
@@ -294,14 +396,20 @@ export function Workspace({ tool }: { tool?: Tool }) {
       if (!it || !t) return;
       const controller = new AbortController();
       controllers.current.set(id, controller);
-      update(id, { status: "converting", progress: null, error: undefined, note: undefined });
+      update(id, {
+        status: "converting",
+        progress: null,
+        error: undefined,
+        note: undefined,
+      });
       try {
         const res = await runTool(t, [it.file], it.settings, {
           signal: controller.signal,
           formats: [it.format],
           onProgress: (p) => update(id, { progress: p }),
         });
-        if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+        if (controller.signal.aborted)
+          throw new DOMException("Cancelled", "AbortError");
         const results = makeResults(res.outputs);
         update(id, (cur) => {
           revokeAll(cur.results);
@@ -311,8 +419,16 @@ export function Workspace({ tool }: { tool?: Tool }) {
         setAnnouncement(`${it.file.name} converted.`);
       } catch (e) {
         const cancelled = e instanceof DOMException && e.name === "AbortError";
-        update(id, { status: cancelled ? "cancelled" : "failed", progress: null, error: cancelled ? undefined : describeError(e) });
-        setAnnouncement(cancelled ? `${it.file.name} cancelled.` : `${it.file.name} failed. ${describeError(e)}`);
+        update(id, {
+          status: cancelled ? "cancelled" : "failed",
+          progress: null,
+          error: cancelled ? undefined : describeError(e),
+        });
+        setAnnouncement(
+          cancelled
+            ? `${it.file.name} cancelled.`
+            : `${it.file.name} failed. ${describeError(e)}`,
+        );
       } finally {
         controllers.current.delete(id);
         started.current.delete(id);
@@ -334,16 +450,33 @@ export function Workspace({ tool }: { tool?: Tool }) {
     }
   }, [items, runItem]);
 
-  const runnable = (it: Item) => !!it.toolSlug && ["ready", "failed", "cancelled"].includes(it.status);
+  const runnable = (it: Item) =>
+    !!it.toolSlug && ["ready", "failed", "cancelled"].includes(it.status);
 
   const convertAll = () => {
     setItems((list) =>
-      list.map((it) => (runnable(it) ? { ...it, status: "queued", progress: null, error: undefined, settings: tool && tool.mode === "each" ? toolSettings : it.settings } : it)),
+      list.map((it) =>
+        runnable(it)
+          ? {
+              ...it,
+              status: "queued",
+              progress: null,
+              error: undefined,
+              settings:
+                tool && tool.mode === "each" ? toolSettings : it.settings,
+            }
+          : it,
+      ),
     );
   };
 
   const convertOne = (id: string) => {
-    update(id, (it) => ({ status: "queued", progress: null, error: undefined, settings: tool && tool.mode === "each" ? toolSettings : it.settings }));
+    update(id, (it) => ({
+      status: "queued",
+      progress: null,
+      error: undefined,
+      settings: tool && tool.mode === "each" ? toolSettings : it.settings,
+    }));
   };
 
   const cancel = (id: string) => {
@@ -364,8 +497,16 @@ export function Workspace({ tool }: { tool?: Tool }) {
   };
 
   const clearAll = () => {
-    const pending = itemsRef.current.some((i) => i.results.some((r) => !r.downloaded)) || (combine?.results.some((r) => !r.downloaded) ?? false);
-    if (pending && !window.confirm("Remove all files? Converted results you haven't downloaded will be lost.")) return;
+    const pending =
+      itemsRef.current.some((i) => i.results.some((r) => !r.downloaded)) ||
+      (combine?.results.some((r) => !r.downloaded) ?? false);
+    if (
+      pending &&
+      !window.confirm(
+        "Remove all files? Converted results you haven't downloaded will be lost.",
+      )
+    )
+      return;
     controllers.current.forEach((c) => c.abort());
     itemsRef.current.forEach((it) => {
       revokeAll(it.results);
@@ -390,7 +531,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const combineController = useRef<AbortController | null>(null);
   const runCombine = async (t: Tool, settings: Settings) => {
-    const eligible = itemsRef.current.filter((it) => it.status !== "validating" && acceptsFormat(t, it.format));
+    const eligible = itemsRef.current.filter(
+      (it) => it.status !== "validating" && acceptsFormat(t, it.format),
+    );
     if (t.minFiles && eligible.length < t.minFiles) {
       setNotice(`${t.title} needs at least ${t.minFiles} files.`);
       return;
@@ -400,21 +543,47 @@ export function Workspace({ tool }: { tool?: Tool }) {
     const controller = new AbortController();
     combineController.current = controller;
     const inputBytes = eligible.reduce((n, it) => n + it.file.size, 0);
-    setCombine({ toolSlug: t.slug, status: "converting", progress: null, results: [], inputBytes });
+    setCombine({
+      toolSlug: t.slug,
+      status: "converting",
+      progress: null,
+      results: [],
+      inputBytes,
+    });
     try {
       const res = await runTool(
         t,
         eligible.map((i) => i.file),
         settings,
-        { signal: controller.signal, formats: eligible.map((i) => i.format), onProgress: (p) => setCombine((c) => (c ? { ...c, progress: p } : c)) },
+        {
+          signal: controller.signal,
+          formats: eligible.map((i) => i.format),
+          onProgress: (p) => setCombine((c) => (c ? { ...c, progress: p } : c)),
+        },
       );
-      setCombine({ toolSlug: t.slug, status: "completed", progress: 1, results: makeResults(res.outputs), note: res.note, inputBytes });
+      setCombine({
+        toolSlug: t.slug,
+        status: "completed",
+        progress: 1,
+        results: makeResults(res.outputs),
+        note: res.note,
+        inputBytes,
+      });
       pushRecent(t.slug);
       setAnnouncement(`${t.title} finished.`);
     } catch (e) {
       const cancelled = e instanceof DOMException && e.name === "AbortError";
-      setCombine({ toolSlug: t.slug, status: cancelled ? "cancelled" : "failed", progress: null, error: cancelled ? undefined : describeError(e), results: [], inputBytes });
-      setAnnouncement(cancelled ? "Cancelled." : `${t.title} failed. ${describeError(e)}`);
+      setCombine({
+        toolSlug: t.slug,
+        status: cancelled ? "cancelled" : "failed",
+        progress: null,
+        error: cancelled ? undefined : describeError(e),
+        results: [],
+        inputBytes,
+      });
+      setAnnouncement(
+        cancelled ? "Cancelled." : `${t.title} failed. ${describeError(e)}`,
+      );
     }
   };
 
@@ -422,8 +591,28 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const markDownloaded = (ids: string[]) => {
     const set = new Set(ids);
-    setItems((list) => list.map((it) => (it.results.some((r) => set.has(r.id)) ? { ...it, results: it.results.map((r) => (set.has(r.id) ? { ...r, downloaded: true } : r)) } : it)));
-    setCombine((c) => (c ? { ...c, results: c.results.map((r) => (set.has(r.id) ? { ...r, downloaded: true } : r)) } : c));
+    setItems((list) =>
+      list.map((it) =>
+        it.results.some((r) => set.has(r.id))
+          ? {
+              ...it,
+              results: it.results.map((r) =>
+                set.has(r.id) ? { ...r, downloaded: true } : r,
+              ),
+            }
+          : it,
+      ),
+    );
+    setCombine((c) =>
+      c
+        ? {
+            ...c,
+            results: c.results.map((r) =>
+              set.has(r.id) ? { ...r, downloaded: true } : r,
+            ),
+          }
+        : c,
+    );
   };
 
   const downloadOne = (r: ResultFile) => {
@@ -432,15 +621,24 @@ export function Workspace({ tool }: { tool?: Tool }) {
     toast(`Downloaded ${r.name}`);
   };
 
-  const allResults = useMemo(() => [...items.flatMap((i) => i.results), ...(combine?.results ?? [])], [items, combine]);
+  const allResults = useMemo(
+    () => [...items.flatMap((i) => i.results), ...(combine?.results ?? [])],
+    [items, combine],
+  );
   const [zipping, setZipping] = useState(false);
   const downloadMany = async (list: ResultFile[]) => {
     if (list.length === 1) return downloadOne(list[0]);
     setZipping(true);
     try {
       const { buildZip } = await import("@/lib/engines/zip");
-      const blob = await buildZip(list.map((r) => ({ name: r.name, blob: r.blob })), 1);
-      downloadBlob(blob, `convero-${new Date().toISOString().slice(0, 10)}.zip`);
+      const blob = await buildZip(
+        list.map((r) => ({ name: r.name, blob: r.blob })),
+        1,
+      );
+      downloadBlob(
+        blob,
+        `convero-${new Date().toISOString().slice(0, 10)}.zip`,
+      );
       markDownloaded(list.map((r) => r.id));
       toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
@@ -452,7 +650,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
   const downloadAll = () => downloadMany(allResults);
 
   // Warn before leaving with active jobs or results that were never downloaded.
-  const busy = items.some((i) => i.status === "converting" || i.status === "queued") || combine?.status === "converting";
+  const busy =
+    items.some((i) => i.status === "converting" || i.status === "queued") ||
+    combine?.status === "converting";
   const unsaved = allResults.some((r) => !r.downloaded);
   useEffect(() => {
     if (!busy && !unsaved) return;
@@ -480,27 +680,50 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const readyCount = items.filter(runnable).length;
   // Once there is something to download and nothing left to run, Download becomes the primary action.
-  const downloadFirst = allResults.length > 0 && readyCount === 0 && !busy && combine?.status !== "converting";
+  const downloadFirst =
+    allResults.length > 0 &&
+    readyCount === 0 &&
+    !busy &&
+    combine?.status !== "converting";
   const dialogItem = items.find((i) => i.id === dialogFor);
-  const dialogTool = dialogItem?.toolSlug ? getTool(dialogItem.toolSlug) : undefined;
+  const dialogTool = dialogItem?.toolSlug
+    ? getTool(dialogItem.toolSlug)
+    : undefined;
 
   const combineOptions: Tool[] = useMemo(() => {
     if (!universal || !items.length) return [];
     const usable = items.filter((i) => i.status !== "validating");
     if (!usable.length) return [];
     const list: Tool[] = [];
-    const all = (pred: (f: string | null) => boolean) => usable.every((i) => pred(i.format));
-    if (usable.length >= 2 && all((f) => f === "pdf")) list.push(getTool("merge-pdf")!);
-    if (all((f) => !!f && IMAGE_INPUTS.includes(f))) list.push(getTool("images-to-pdf")!);
+    const all = (pred: (f: string | null) => boolean) =>
+      usable.every((i) => pred(i.format));
+    if (usable.length >= 2 && all((f) => f === "pdf"))
+      list.push(getTool("merge-pdf")!);
+    if (all((f) => !!f && IMAGE_INPUTS.includes(f)))
+      list.push(getTool("images-to-pdf")!);
     list.push(getTool("create-zip")!);
     return list;
   }, [items, universal]);
 
   const accept = tool ? acceptAttribute(tool) : undefined;
   const empty = items.length === 0;
+  // The drop zone is the whole empty workspace (not the editor tab of developer tools).
+  const showDrop = empty && !(hasEditor && mode === "editor");
 
   return (
-    <section aria-label={tool ? `${tool.title} workspace` : "File converter"} className="relative rounded-xl border border-line bg-surface text-fg">
+    <section
+      aria-label={tool ? `${tool.title} workspace` : "File converter"}
+      className={cn(
+        "relative rounded-xl bg-surface text-fg transition-[border-color,background-color,box-shadow] duration-150",
+        !showDrop
+          ? "border border-line"
+          : dragging === "valid"
+            ? "border-[1.5px] border-dashed border-brand bg-brand-subtle shadow-[0_0_0_4px_rgb(230_0_35/0.08)]"
+            : dragging === "invalid"
+              ? "border-[1.5px] border-dashed border-warn/60 bg-warn-soft/50"
+              : "border-[1.5px] border-dashed border-line-strong shadow-[0_1px_2px_rgb(17_17_17/0.04)] hover:border-fg/35",
+      )}
+    >
       <input
         ref={inputRef}
         type="file"
@@ -518,19 +741,27 @@ export function Workspace({ tool }: { tool?: Tool }) {
         {announcement}
       </div>
 
-      {dragging && (
+      {dragging && !showDrop && (
         <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-white/80 p-4 backdrop-blur-sm animate-fade-in sm:p-6">
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-brand bg-brand-subtle/60">
             <span className="grid size-14 place-items-center rounded-full bg-brand text-white">
               <Upload size={28} aria-hidden="true" />
             </span>
-            <p className="text-h2-sm text-fg">Drop to add files</p>
+            <p className="text-h2-sm text-fg">
+              {dragging === "invalid"
+                ? "These files can't be used here"
+                : "Release to add files"}
+            </p>
           </div>
         </div>
       )}
 
       {hasEditor && (
-        <div role="tablist" aria-label="Input method" className="flex gap-1 border-b border-line px-3 pt-2">
+        <div
+          role="tablist"
+          aria-label="Input method"
+          className="flex gap-1 border-b border-line px-3 pt-2"
+        >
           {(
             [
               ["editor", "Editor"],
@@ -545,7 +776,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
               onClick={() => setMode(m)}
               className={cn(
                 "relative h-11 px-3 text-sm font-semibold transition-colors duration-[120ms]",
-                mode === m ? "text-fg after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand" : "text-fg-2 hover:text-fg",
+                mode === m
+                  ? "text-fg after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
+                  : "text-fg-2 hover:text-fg",
               )}
             >
               {label}
@@ -555,41 +788,103 @@ export function Workspace({ tool }: { tool?: Tool }) {
       )}
 
       {hasEditor && mode === "editor" && tool ? (
-        <DevEditor tool={tool} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
+        <DevEditor
+          tool={tool}
+          values={toolSettings}
+          onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))}
+        />
       ) : empty ? (
-        <div className="p-2">
-          <div
-            onClick={(e) => {
-              if ((e.target as HTMLElement).closest("button")) return;
-              inputRef.current?.click();
-            }}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-sunken px-5 py-10 text-center transition-colors duration-[120ms] hover:border-fg/40 sm:py-12"
+        <div
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("button")) return;
+            inputRef.current?.click();
+          }}
+          className="flex min-h-[208px] cursor-pointer flex-col items-center justify-center px-6 py-6 text-center sm:min-h-[220px] sm:px-8"
+        >
+          <span
+            key={dragging || "idle"}
+            className={cn(
+              "grid size-10 place-items-center rounded-full transition-colors duration-150",
+              dragging === "valid"
+                ? "bg-brand text-white motion-safe:animate-[nudge_700ms_cubic-bezier(.3,0,.3,1)_2]"
+                : dragging === "invalid"
+                  ? "bg-surface text-warn"
+                  : "bg-brand-subtle text-brand",
+            )}
+            aria-hidden="true"
           >
-            <span className="grid size-12 place-items-center rounded-full border border-line bg-surface text-fg" aria-hidden="true">
-              <Upload size={22} />
-            </span>
-            <h2 className="mt-4 text-h3 text-fg">Drop files here or choose them</h2>
-            <p className="mt-1 max-w-md text-sm text-fg-2">
-              {tool
-                ? `${tool.inputs.includes("any") ? "Any file" : tool.inputs.map((f) => FORMATS[f]?.label).join(", ")}, up to ${tool.maxSizeMB} MB each.`
-                : "Images, PDFs, audio, CSV, JSON and ZIP. You can also paste from the clipboard."}
+            {dragging === "invalid" ? (
+              <Ban size={20} />
+            ) : (
+              <ArrowUp size={20} strokeWidth={2.25} />
+            )}
+          </span>
+          <h2
+            className="mt-3 text-[1.3125rem] font-semibold leading-7 tracking-[-0.01em] text-fg"
+            aria-live="polite"
+          >
+            {dragging === "valid"
+              ? "Release to add files"
+              : dragging === "invalid"
+                ? "These files can't be used here"
+                : "Drop your files here"}
+          </h2>
+          {dragging === "invalid" && tool ? (
+            <p className="mt-1 text-sm text-fg-2">
+              {tool.title} takes{" "}
+              {tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files.
             </p>
-            <Button variant="primary" size="lg" className="mt-5 min-w-44" onClick={() => inputRef.current?.click()}>
-              <Upload size={18} aria-hidden="true" /> Choose files
-            </Button>
-            <p className="mt-4 text-balance text-meta text-fg-3">
-              <Lock size={14} className="mr-1 inline align-[-2px]" aria-hidden="true" />Files are processed on your device and never uploaded.
-            </p>
-          </div>
+          ) : (
+            <>
+              <Button
+                variant="primary"
+                className="mt-4 h-[50px] min-w-44 rounded-btn px-7 text-base"
+                onClick={() => inputRef.current?.click()}
+                tabIndex={dragging ? -1 : undefined}
+              >
+                Choose files
+              </Button>
+              <p className="mt-3 text-sm text-fg-2">
+                or paste from your clipboard
+                <span className="text-fg-3">
+                  {" · "}
+                  {tool
+                    ? `${tool.inputs.includes("any") ? "Any file" : tool.inputs.map((f) => FORMATS[f]?.label).join(", ")}, up to ${tool.maxSizeMB} MB`
+                    : "Images, PDF, audio, CSV, JSON, ZIP"}
+                </span>
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div>
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
             <h2 className="tabular mr-auto text-body font-semibold">
               {items.length} file{items.length === 1 ? "" : "s"}
-              <span className="ml-2 text-sm font-normal text-fg-3">{formatBytes(items.reduce((n, i) => n + i.file.size, 0))}</span>
+              <span className="ml-2 text-sm font-normal text-fg-3">
+                {formatBytes(items.reduce((n, i) => n + i.file.size, 0))}
+              </span>
             </h2>
-            {universal && <BulkTarget items={items} onPick={(map) => setItems((list) => list.map((it) => (map.has(it.id) ? { ...it, toolSlug: map.get(it.id)!.slug, settings: initialSettings(map.get(it.id)), status: it.status === "completed" ? "ready" : it.status } : it)))} />}
+            {universal && (
+              <BulkTarget
+                items={items}
+                onPick={(map) =>
+                  setItems((list) =>
+                    list.map((it) =>
+                      map.has(it.id)
+                        ? {
+                            ...it,
+                            toolSlug: map.get(it.id)!.slug,
+                            settings: initialSettings(map.get(it.id)),
+                            status:
+                              it.status === "completed" ? "ready" : it.status,
+                          }
+                        : it,
+                    ),
+                  )
+                }
+              />
+            )}
             <Button onClick={() => inputRef.current?.click()}>
               <Plus size={16} aria-hidden="true" /> Add files
             </Button>
@@ -602,13 +897,22 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <div className="space-y-2 px-4 pt-3 sm:px-5">
               {offline && (
                 <p className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-meta text-fg-2">
-                  <WifiOff size={15} aria-hidden="true" /> You are offline. Tools that run in your browser keep working.
+                  <WifiOff size={15} aria-hidden="true" /> You are offline.
+                  Tools that run in your browser keep working.
                 </p>
               )}
               {notice && (
-                <p role="status" className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2 text-meta text-warn">
+                <p
+                  role="status"
+                  className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2 text-meta text-warn"
+                >
                   <CircleAlert size={15} aria-hidden="true" /> {notice}
-                  <button type="button" className="ml-auto" onClick={() => setNotice(null)} aria-label="Dismiss">
+                  <button
+                    type="button"
+                    className="ml-auto"
+                    onClick={() => setNotice(null)}
+                    aria-label="Dismiss"
+                  >
                     <X size={14} />
                   </button>
                 </p>
@@ -631,7 +935,15 @@ export function Workspace({ tool }: { tool?: Tool }) {
                     revokeAll(cur.results);
                     // A different engine has a different size limit (a ZIP can hold what audio cannot decode).
                     const big = sizeProblem(t, cur.file.size);
-                    return { toolSlug: slug, settings: initialSettings(t), status: big ? "unsupported" : "ready", tooLarge: !!big, results: [], note: undefined, error: big ?? undefined };
+                    return {
+                      toolSlug: slug,
+                      settings: initialSettings(t),
+                      status: big ? "unsupported" : "ready",
+                      tooLarge: !!big,
+                      results: [],
+                      note: undefined,
+                      error: big ?? undefined,
+                    };
                   });
                 }}
                 onSettings={() => setDialogFor(it.id)}
@@ -649,29 +961,70 @@ export function Workspace({ tool }: { tool?: Tool }) {
           {tool && tool.settings.length > 0 && (
             <div className="border-t border-line px-4 py-5 sm:px-5">
               <div className="mb-4 flex items-center gap-2">
-                <SlidersHorizontal size={16} className="text-fg-2" aria-hidden="true" />
+                <SlidersHorizontal
+                  size={16}
+                  className="text-fg-2"
+                  aria-hidden="true"
+                />
                 <h3 className="text-body font-semibold">Options</h3>
-                <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setToolSettings(initialSettings(tool))}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => setToolSettings(initialSettings(tool))}
+                >
                   Reset
                 </Button>
               </div>
               {(() => {
-                const first = items.find((i) => i.status !== "unsupported" && acceptsFormat(tool, i.format));
-                return <ToolAssist tool={tool} file={first?.file} preview={first?.previewUrl} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />;
+                const first = items.find(
+                  (i) =>
+                    i.status !== "unsupported" && acceptsFormat(tool, i.format),
+                );
+                return (
+                  <ToolAssist
+                    tool={tool}
+                    file={first?.file}
+                    preview={first?.previewUrl}
+                    values={toolSettings}
+                    onChange={(k, v) =>
+                      setToolSettings((s) => ({ ...s, [k]: v }))
+                    }
+                  />
+                );
               })()}
-              <SettingsFields defs={tool.settings} values={toolSettings} onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))} />
+              <SettingsFields
+                defs={tool.settings}
+                values={toolSettings}
+                onChange={(k, v) => setToolSettings((s) => ({ ...s, [k]: v }))}
+              />
             </div>
           )}
 
-          {combine && <CombineCard job={combine} onDownload={downloadOne} onDownloadMany={downloadMany} onCancel={() => combineController.current?.abort()} />}
+          {combine && (
+            <CombineCard
+              job={combine}
+              onDownload={downloadOne}
+              onDownloadMany={downloadMany}
+              onCancel={() => combineController.current?.abort()}
+            />
+          )}
 
           <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
             {universal && combineOptions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-meta text-fg-3">Or combine all:</span>
                 {combineOptions.map((t) => (
-                  <Button key={t.slug} disabled={combine?.status === "converting"} onClick={() => runCombine(t, initialSettings(t))}>
-                    {t.slug === "create-zip" ? <FileArchive size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+                  <Button
+                    key={t.slug}
+                    disabled={combine?.status === "converting"}
+                    onClick={() => runCombine(t, initialSettings(t))}
+                  >
+                    {t.slug === "create-zip" ? (
+                      <FileArchive size={16} aria-hidden="true" />
+                    ) : (
+                      <FileText size={16} aria-hidden="true" />
+                    )}
                     {t.action}
                   </Button>
                 ))}
@@ -679,9 +1032,16 @@ export function Workspace({ tool }: { tool?: Tool }) {
             )}
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
               {allResults.length > 0 && (
-                <Button variant={downloadFirst ? "primary" : "secondary"} size="lg" onClick={downloadAll} loading={zipping}>
+                <Button
+                  variant={downloadFirst ? "primary" : "secondary"}
+                  size="lg"
+                  onClick={downloadAll}
+                  loading={zipping}
+                >
                   {!zipping && <Download size={18} aria-hidden="true" />}
-                  {allResults.length === 1 ? "Download" : `Download all (${allResults.length}) as ZIP`}
+                  {allResults.length === 1
+                    ? "Download"
+                    : `Download all (${allResults.length}) as ZIP`}
                 </Button>
               )}
               {tool?.mode === "combine" ? (
@@ -690,27 +1050,49 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   size="lg"
                   onClick={() => runCombine(tool, toolSettings)}
                   loading={combine?.status === "converting"}
-                  disabled={items.filter((i) => acceptsFormat(tool, i.format)).length < (tool.minFiles ?? 1)}
+                  disabled={
+                    items.filter((i) => acceptsFormat(tool, i.format)).length <
+                    (tool.minFiles ?? 1)
+                  }
                 >
-                  {combine?.status === "completed" ? `${tool.action} again` : tool.title}
+                  {combine?.status === "completed"
+                    ? `${tool.action} again`
+                    : tool.title}
                 </Button>
               ) : (
                 (readyCount > 0 || !downloadFirst) && (
-                  <Button variant={downloadFirst ? "secondary" : "primary"} size="lg" onClick={convertAll} disabled={readyCount === 0} loading={busy && readyCount === 0}>
-                    {readyCount > 1 ? `Convert ${readyCount} files` : busy && readyCount === 0 ? "Converting" : "Convert"}
+                  <Button
+                    variant={downloadFirst ? "secondary" : "primary"}
+                    size="lg"
+                    onClick={convertAll}
+                    disabled={readyCount === 0}
+                    loading={busy && readyCount === 0}
+                  >
+                    {readyCount > 1
+                      ? `Convert ${readyCount} files`
+                      : busy && readyCount === 0
+                        ? "Converting"
+                        : "Convert"}
                   </Button>
                 )
               )}
             </div>
           </div>
-          {tool?.mode === "combine" && tool.inputs.includes("pdf") && items.some((i) => i.pages != null) && (
-            <p className="tabular -mt-2 px-5 pb-4 text-right text-meta text-fg-3">
-              {items.reduce((n, i) => n + (i.pages ?? 0), 0)} pages in total, in the order shown
-            </p>
-          )}
-          {tool?.mode === "combine" && tool.minFiles && items.length < tool.minFiles && (
-            <p className="px-5 pb-4 text-right text-meta text-fg-3">Add at least {tool.minFiles} files.</p>
-          )}
+          {tool?.mode === "combine" &&
+            tool.inputs.includes("pdf") &&
+            items.some((i) => i.pages != null) && (
+              <p className="tabular -mt-2 px-5 pb-4 text-right text-meta text-fg-3">
+                {items.reduce((n, i) => n + (i.pages ?? 0), 0)} pages in total,
+                in the order shown
+              </p>
+            )}
+          {tool?.mode === "combine" &&
+            tool.minFiles &&
+            items.length < tool.minFiles && (
+              <p className="px-5 pb-4 text-right text-meta text-fg-3">
+                Add at least {tool.minFiles} files.
+              </p>
+            )}
         </div>
       )}
 
@@ -719,11 +1101,22 @@ export function Workspace({ tool }: { tool?: Tool }) {
           tool={dialogTool}
           fileName={dialogItem.file.name}
           initial={dialogItem.settings}
-          sameToolCount={items.filter((i) => i.toolSlug === dialogTool.slug).length}
+          sameToolCount={
+            items.filter((i) => i.toolSlug === dialogTool.slug).length
+          }
           onClose={() => setDialogFor(null)}
           onApply={(settings, all) => {
             setItems((list) =>
-              list.map((it) => (it.id === dialogItem.id || (all && it.toolSlug === dialogTool.slug) ? { ...it, settings, status: it.status === "completed" ? "ready" : it.status } : it)),
+              list.map((it) =>
+                it.id === dialogItem.id ||
+                (all && it.toolSlug === dialogTool.slug)
+                  ? {
+                      ...it,
+                      settings,
+                      status: it.status === "completed" ? "ready" : it.status,
+                    }
+                  : it,
+              ),
             );
             setDialogFor(null);
           }}
@@ -735,14 +1128,33 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
 /* ------------------------------------------------------------------------ */
 
-function BulkTarget({ items, onPick }: { items: Item[]; onPick: (map: Map<string, Tool>) => void }) {
-  const usable = items.filter((i) => i.format && toolsForInput(i.format).length);
+function BulkTarget({
+  items,
+  onPick,
+}: {
+  items: Item[];
+  onPick: (map: Map<string, Tool>) => void;
+}) {
+  const usable = items.filter(
+    (i) => i.format && toolsForInput(i.format).length,
+  );
   const options = useMemo(() => {
     if (usable.length < 2) return [];
-    const key = (t: Tool) => (t.kind === "convert" ? `to:${t.output}` : `do:${t.slug}`);
-    const sets = usable.map((i) => new Map(toolsForInput(i.format).map((t) => [key(t), t])));
-    const shared = [...sets[0].keys()].filter((k) => sets.every((s) => s.has(k)));
-    return shared.map((k) => ({ key: k, label: k.startsWith("to:") ? `Convert all to ${FORMATS[k.slice(3)]?.label}` : `${sets[0].get(k)!.action} all`, sets }));
+    const key = (t: Tool) =>
+      t.kind === "convert" ? `to:${t.output}` : `do:${t.slug}`;
+    const sets = usable.map(
+      (i) => new Map(toolsForInput(i.format).map((t) => [key(t), t])),
+    );
+    const shared = [...sets[0].keys()].filter((k) =>
+      sets.every((s) => s.has(k)),
+    );
+    return shared.map((k) => ({
+      key: k,
+      label: k.startsWith("to:")
+        ? `Convert all to ${FORMATS[k.slice(3)]?.label}`
+        : `${sets[0].get(k)!.action} all`,
+      sets,
+    }));
   }, [usable]);
   if (!options.length) return null;
   return (
@@ -770,35 +1182,87 @@ function BulkTarget({ items, onPick }: { items: Item[]; onPick: (map: Map<string
 
 function StatusBadge({ item }: { item: Item }) {
   const map = {
-    validating: { text: "Checking", cls: "bg-sunken text-fg-2", icon: <LoaderCircle size={13} className="animate-spin" /> },
+    validating: {
+      text: "Checking",
+      cls: "bg-sunken text-fg-2",
+      icon: <LoaderCircle size={13} className="animate-spin" />,
+    },
     ready: { text: "Ready", cls: "bg-sunken text-fg-2", icon: null },
-    unsupported: { text: item.tooLarge ? "Too large" : "Not supported", cls: "bg-warn-soft text-warn", icon: <Ban size={13} /> },
+    unsupported: {
+      text: item.tooLarge ? "Too large" : "Not supported",
+      cls: "bg-warn-soft text-warn",
+      icon: <Ban size={13} />,
+    },
     queued: { text: "Queued", cls: "bg-sunken text-fg-2", icon: null },
-    converting: { text: item.progress != null ? `${Math.round(item.progress * 100)}%` : "Converting", cls: "bg-brand-subtle text-fg", icon: <LoaderCircle size={13} className="animate-spin text-brand" /> },
-    completed: { text: "Done", cls: "bg-success-soft text-success", icon: <CircleCheck size={13} /> },
-    failed: { text: "Failed", cls: "bg-danger-soft text-danger", icon: <CircleAlert size={13} /> },
-    cancelled: { text: "Cancelled", cls: "bg-sunken text-fg-2", icon: <X size={13} /> },
+    converting: {
+      text:
+        item.progress != null
+          ? `${Math.round(item.progress * 100)}%`
+          : "Converting",
+      cls: "bg-brand-subtle text-fg",
+      icon: <LoaderCircle size={13} className="animate-spin text-brand" />,
+    },
+    completed: {
+      text: "Done",
+      cls: "bg-success-soft text-success",
+      icon: <CircleCheck size={13} />,
+    },
+    failed: {
+      text: "Failed",
+      cls: "bg-danger-soft text-danger",
+      icon: <CircleAlert size={13} />,
+    },
+    cancelled: {
+      text: "Cancelled",
+      cls: "bg-sunken text-fg-2",
+      icon: <X size={13} />,
+    },
   }[item.status];
   return (
-    <span key={item.status} className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-2 text-meta font-semibold", map.cls, item.status === "completed" && "motion-safe:animate-[pop_220ms_cubic-bezier(.34,1.56,.64,1)]")}>
+    <span
+      key={item.status}
+      className={cn(
+        "tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-2 text-meta font-semibold",
+        map.cls,
+        item.status === "completed" &&
+          "motion-safe:animate-[pop_220ms_cubic-bezier(.34,1.56,.64,1)]",
+      )}
+    >
       {map.icon}
       {map.text}
     </span>
   );
 }
 
-function Thumb({ url, format, name }: { url?: string; format: string | null; name: string }) {
+function Thumb({
+  url,
+  format,
+  name,
+}: {
+  url?: string;
+  format: string | null;
+  name: string;
+}) {
   // Fall back to the format icon when the browser can't decode the preview.
   const [failed, setFailed] = useState(false);
   if (url && !failed)
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={url} alt="" onError={() => setFailed(true)} className="size-11 shrink-0 rounded-md border border-line bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] object-cover" />
+      <img
+        src={url}
+        alt=""
+        onError={() => setFailed(true)}
+        className="size-11 shrink-0 rounded-md border border-line bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] object-cover"
+      />
     );
   const ext = name.includes(".") ? name.split(".").pop()! : "";
   return (
     <span className="grid size-11 shrink-0 place-items-center">
-      <FileIcon format={format} label={format ? undefined : ext || "?"} size={34} />
+      <FileIcon
+        format={format}
+        label={format ? undefined : ext || "?"}
+        size={34}
+      />
     </span>
   );
 }
@@ -844,51 +1308,116 @@ function FileRow({
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         {orderable && (
           <div className="flex flex-col">
-            <button type="button" onClick={() => onMove(-1)} disabled={index === 0} className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30" aria-label={`Move ${item.file.name} up`}>
+            <button
+              type="button"
+              onClick={() => onMove(-1)}
+              disabled={index === 0}
+              className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30"
+              aria-label={`Move ${item.file.name} up`}
+            >
               <ArrowUp size={14} />
             </button>
-            <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30" aria-label={`Move ${item.file.name} down`}>
+            <button
+              type="button"
+              onClick={() => onMove(1)}
+              disabled={index === count - 1}
+              className="grid size-6 place-items-center rounded text-fg-3 hover:bg-sunken disabled:opacity-30"
+              aria-label={`Move ${item.file.name} down`}
+            >
               <ArrowDown size={14} />
             </button>
           </div>
         )}
-        <Thumb url={item.previewUrl} format={item.format} name={item.file.name} />
+        <Thumb
+          url={item.previewUrl}
+          format={item.format}
+          name={item.file.name}
+        />
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-sm font-semibold">
             <FileName name={item.file.name} />
           </p>
           <p className="tabular text-meta text-fg-3">
             {fmt?.label ?? "Unknown"} · {formatBytes(item.file.size)}
-            {item.pages != null && ` · ${item.pages} ${item.pages === 1 ? "page" : "pages"}`}
-            {item.mismatch && <span className="text-warn"> · extension doesn&apos;t match contents</span>}
+            {item.pages != null &&
+              ` · ${item.pages} ${item.pages === 1 ? "page" : "pages"}`}
+            {item.mismatch && (
+              <span className="text-warn">
+                {" "}
+                · extension doesn&apos;t match contents
+              </span>
+            )}
           </p>
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          {universal && candidates.length > 0 && <FormatPicker options={candidates} value={item.toolSlug ?? null} onChange={onTool} disabled={active} fileName={item.file.name} />}
+          {universal && candidates.length > 0 && (
+            <FormatPicker
+              options={candidates}
+              value={item.toolSlug ?? null}
+              onChange={onTool}
+              disabled={active}
+              fileName={item.file.name}
+            />
+          )}
           {universal && t && t.settings.length > 0 && (
-            <button type="button" onClick={onSettings} disabled={active} className={buttonClass({ variant: "secondary", size: "icon", className: "size-10 text-fg-2" })} aria-label={`Options for ${item.file.name}`}>
+            <button
+              type="button"
+              onClick={onSettings}
+              disabled={active}
+              className={buttonClass({
+                variant: "secondary",
+                size: "icon",
+                className: "size-10 text-fg-2",
+              })}
+              aria-label={`Options for ${item.file.name}`}
+            >
               <SlidersHorizontal size={16} />
             </button>
           )}
           <StatusBadge item={item} />
-          {showConvert && (item.status === "ready" || item.status === "failed" || item.status === "cancelled" || item.status === "completed") && t && (
+          {showConvert &&
+            (item.status === "ready" ||
+              item.status === "failed" ||
+              item.status === "cancelled" ||
+              item.status === "completed") &&
+            t && (
+              <button
+                type="button"
+                onClick={onConvert}
+                className={buttonClass({ variant: "ghost", size: "icon" })}
+                aria-label={
+                  item.status === "ready"
+                    ? `Convert ${item.file.name}`
+                    : `Convert ${item.file.name} again`
+                }
+                title={
+                  item.status === "ready"
+                    ? "Convert this file"
+                    : "Convert again"
+                }
+              >
+                <RefreshCw size={16} />
+              </button>
+            )}
+          {active ? (
             <button
               type="button"
-              onClick={onConvert}
+              onClick={onCancel}
               className={buttonClass({ variant: "ghost", size: "icon" })}
-              aria-label={item.status === "ready" ? `Convert ${item.file.name}` : `Convert ${item.file.name} again`}
-              title={item.status === "ready" ? "Convert this file" : "Convert again"}
+              aria-label={`Cancel ${item.file.name}`}
+              title="Cancel"
             >
-              <RefreshCw size={16} />
-            </button>
-          )}
-          {active ? (
-            <button type="button" onClick={onCancel} className={buttonClass({ variant: "ghost", size: "icon" })} aria-label={`Cancel ${item.file.name}`} title="Cancel">
               <X size={16} />
             </button>
           ) : (
-            <button type="button" onClick={onRemove} className={buttonClass({ variant: "ghost", size: "icon" })} aria-label={`Remove ${item.file.name}`} title="Remove">
+            <button
+              type="button"
+              onClick={onRemove}
+              className={buttonClass({ variant: "ghost", size: "icon" })}
+              aria-label={`Remove ${item.file.name}`}
+              title="Remove"
+            >
               <Trash2 size={16} />
             </button>
           )}
@@ -896,38 +1425,72 @@ function FileRow({
       </div>
 
       {item.status === "converting" && (
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label={`Converting ${item.file.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress != null ? Math.round(item.progress * 100) : undefined}>
+        <div
+          className="mt-3 h-1 overflow-hidden rounded-full bg-sunken"
+          role="progressbar"
+          aria-label={`Converting ${item.file.name}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={
+            item.progress != null ? Math.round(item.progress * 100) : undefined
+          }
+        >
           {item.progress != null ? (
-            <div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${Math.max(4, item.progress * 100)}%` }} />
+            <div
+              className="h-full rounded-full bg-brand transition-[width] duration-200"
+              style={{ width: `${Math.max(4, item.progress * 100)}%` }}
+            />
           ) : (
             <div className="h-full w-1/3 animate-[indeterminate_1.2s_ease-in-out_infinite] rounded-full bg-brand" />
           )}
         </div>
       )}
 
-      {(item.status === "failed" || item.status === "unsupported") && item.error && (
-        <p className="mt-2 flex flex-wrap items-start gap-x-2 gap-y-1 text-meta text-danger sm:ml-14" role={item.status === "failed" ? "alert" : undefined}>
-          <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>
-            {item.error}
-            {item.status === "unsupported" && !universal && (
-              <>
-                {" "}
-                <Link href="/" className="underline">
-                  Try the universal converter
-                </Link>
-              </>
+      {(item.status === "failed" || item.status === "unsupported") &&
+        item.error && (
+          <p
+            className="mt-2 flex flex-wrap items-start gap-x-2 gap-y-1 text-meta text-danger sm:ml-14"
+            role={item.status === "failed" ? "alert" : undefined}
+          >
+            <CircleAlert
+              size={15}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>
+              {item.error}
+              {item.status === "unsupported" && !universal && (
+                <>
+                  {" "}
+                  <Link href="/" className="underline">
+                    Try the universal converter
+                  </Link>
+                </>
+              )}
+            </span>
+            {item.status === "failed" && t && (
+              <button
+                type="button"
+                onClick={onConvert}
+                className="rounded-sm font-semibold text-fg underline underline-offset-2 hover:text-brand"
+              >
+                Try again
+              </button>
             )}
-          </span>
-          {item.status === "failed" && t && (
-            <button type="button" onClick={onConvert} className="rounded-sm font-semibold text-fg underline underline-offset-2 hover:text-brand">
-              Try again
-            </button>
-          )}
-        </p>
-      )}
+          </p>
+        )}
 
-      {item.status === "completed" && <ResultList fromSlug={item.toolSlug} results={item.results} inputSize={item.file.size} inputPreview={isImage(item.format) ? item.previewUrl : undefined} note={item.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
+      {item.status === "completed" && (
+        <ResultList
+          fromSlug={item.toolSlug}
+          results={item.results}
+          inputSize={item.file.size}
+          inputPreview={isImage(item.format) ? item.previewUrl : undefined}
+          note={item.note}
+          onDownload={onDownload}
+          onDownloadMany={onDownloadMany}
+        />
+      )}
     </li>
   );
 }
@@ -937,7 +1500,11 @@ function SizeDelta({ before, after }: { before: number; after: number }) {
   if (!Number.isFinite(diff)) return null;
   const pct = Math.round(Math.abs(diff) * 100);
   if (pct === 0) return <span className="text-fg-3">same size</span>;
-  return diff < 0 ? <span className="font-medium text-success">{pct}% smaller</span> : <span className="font-medium text-warn">{pct}% larger</span>;
+  return diff < 0 ? (
+    <span className="font-medium text-success">{pct}% smaller</span>
+  ) : (
+    <span className="font-medium text-warn">{pct}% larger</span>
+  );
 }
 
 function ResultList({
@@ -962,10 +1529,15 @@ function ResultList({
   const [showAll, setShowAll] = useState(false);
   // Send one result to another tool, in memory.
   const continueWith = (r: ResultFile, slug: string) => {
-    const file = new File([r.blob], r.name.slice(r.name.lastIndexOf("/") + 1), { type: r.blob.type || FORMATS[r.format]?.mime || "" });
+    const file = new File([r.blob], r.name.slice(r.name.lastIndexOf("/") + 1), {
+      type: r.blob.type || FORMATS[r.format]?.mime || "",
+    });
     router.push(`/${slug}?from=${handoff([file])}`);
   };
-  const nextTools = (format: string) => AVAILABLE_TOOLS.filter((t) => t.slug !== fromSlug && acceptsFormat(t, format));
+  const nextTools = (format: string) =>
+    AVAILABLE_TOOLS.filter(
+      (t) => t.slug !== fromSlug && acceptsFormat(t, format),
+    );
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const togglePick = (id: string) =>
     setPicked((p) => {
@@ -975,45 +1547,95 @@ function ResultList({
       return n;
     });
   // Keep files from the same folder together (ZIP extraction).
-  const ordered = results.some((r) => r.name.includes("/")) ? [...results].sort((a, b) => a.name.localeCompare(b.name)) : results;
+  const ordered = results.some((r) => r.name.includes("/"))
+    ? [...results].sort((a, b) => a.name.localeCompare(b.name))
+    : results;
   const visible = showAll ? ordered : ordered.slice(0, 6);
   return (
     <div className="mt-3 rounded-lg border border-line bg-sunken p-2 sm:ml-14">
       {note && (
         <p className="mb-2 flex items-start gap-2 px-2 pt-1 text-meta text-fg-2">
-          <CircleAlert size={15} className="mt-0.5 shrink-0 text-fg-3" aria-hidden="true" />
+          <CircleAlert
+            size={15}
+            className="mt-0.5 shrink-0 text-fg-3"
+            aria-hidden="true"
+          />
           {note}
         </p>
       )}
-      {single && inputPreview && isImage(results[0].format) && <CompareSlider before={inputPreview} after={results[0].url} />}
-      {single && ["json", "csv", "txt"].includes(results[0].format) && results[0].blob.size < 5_000_000 && <TextPreview blob={results[0].blob} format={results[0].format} />}
+      {single && inputPreview && isImage(results[0].format) && (
+        <CompareSlider before={inputPreview} after={results[0].url} />
+      )}
+      {single &&
+        ["json", "csv", "txt"].includes(results[0].format) &&
+        results[0].blob.size < 5_000_000 && (
+          <TextPreview blob={results[0].blob} format={results[0].format} />
+        )}
       {!single && (
         <div className="mb-1 flex flex-wrap items-center gap-2 px-1 pb-1 pt-0.5">
           <span className="tabular text-meta text-fg-3">
-            {results.length} files · {formatBytes(results.reduce((n, r) => n + r.blob.size, 0))}
+            {results.length} files ·{" "}
+            {formatBytes(results.reduce((n, r) => n + r.blob.size, 0))}
           </span>
-          <Button variant="ghost" size="sm" onClick={() => setPicked(picked.size === results.length ? new Set() : new Set(results.map((r) => r.id)))}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setPicked(
+                picked.size === results.length
+                  ? new Set()
+                  : new Set(results.map((r) => r.id)),
+              )
+            }
+          >
             {picked.size === results.length ? "Clear selection" : "Select all"}
           </Button>
           {picked.size > 0 && (
-            <Button size="sm" className="ml-auto" onClick={() => onDownloadMany(results.filter((r) => picked.has(r.id)))}>
-              <Download size={14} aria-hidden="true" /> Download {picked.size} selected
+            <Button
+              size="sm"
+              className="ml-auto"
+              onClick={() =>
+                onDownloadMany(results.filter((r) => picked.has(r.id)))
+              }
+            >
+              <Download size={14} aria-hidden="true" /> Download {picked.size}{" "}
+              selected
             </Button>
           )}
         </div>
       )}
       <ul className="space-y-1">
         {visible.map((r) => (
-          <li key={r.id} className={cn("flex items-center gap-3 rounded-md border bg-surface px-3 py-2", picked.has(r.id) ? "border-brand-border" : "border-line")}>
+          <li
+            key={r.id}
+            className={cn(
+              "flex items-center gap-3 rounded-md border bg-surface px-3 py-2",
+              picked.has(r.id) ? "border-brand-border" : "border-line",
+            )}
+          >
             {!single && (
-              <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`Select ${r.name}`} className="size-5 shrink-0 accent-[var(--color-brand)]" />
+              <input
+                type="checkbox"
+                checked={picked.has(r.id)}
+                onChange={() => togglePick(r.id)}
+                aria-label={`Select ${r.name}`}
+                className="size-5 shrink-0 accent-[var(--color-brand)]"
+              />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
-                <FileName name={r.name.slice(r.name.lastIndexOf("/") + 1)} dim={r.name.includes("/") ? r.name.slice(0, r.name.lastIndexOf("/") + 1) : undefined} />
+                <FileName
+                  name={r.name.slice(r.name.lastIndexOf("/") + 1)}
+                  dim={
+                    r.name.includes("/")
+                      ? r.name.slice(0, r.name.lastIndexOf("/") + 1)
+                      : undefined
+                  }
+                />
               </p>
               <p className="tabular text-meta text-fg-3">
-                {FORMATS[r.format]?.label ?? r.format.toUpperCase()} · {single ? `${formatBytes(inputSize)} → ` : ""}
+                {FORMATS[r.format]?.label ?? r.format.toUpperCase()} ·{" "}
+                {single ? `${formatBytes(inputSize)} → ` : ""}
                 {formatBytes(r.blob.size)}
                 {single && (
                   <>
@@ -1023,17 +1645,35 @@ function ResultList({
                 )}
               </p>
             </div>
-            {nextTools(r.format).length > 0 && <FormatPicker variant="continue" options={nextTools(r.format)} value={null} onChange={(slug) => continueWith(r, slug)} fileName={r.name} />}
-            <Button variant="secondary" onClick={() => onDownload(r)} className="max-sm:w-10 max-sm:px-0">
+            {nextTools(r.format).length > 0 && (
+              <FormatPicker
+                variant="continue"
+                options={nextTools(r.format)}
+                value={null}
+                onChange={(slug) => continueWith(r, slug)}
+                fileName={r.name}
+              />
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => onDownload(r)}
+              className="max-sm:w-10 max-sm:px-0"
+            >
               <Download size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">{r.downloaded ? "Download again" : "Download"}</span>
+              <span className="hidden sm:inline">
+                {r.downloaded ? "Download again" : "Download"}
+              </span>
               <span className="sr-only sm:hidden">Download {r.name}</span>
             </Button>
           </li>
         ))}
       </ul>
       {results.length > 6 && (
-        <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-1 h-10 w-full rounded-md text-meta font-semibold text-fg-2 hover:bg-surface">
+        <button
+          type="button"
+          onClick={() => setShowAll((s) => !s)}
+          className="mt-1 h-10 w-full rounded-md text-meta font-semibold text-fg-2 hover:bg-surface"
+        >
           {showAll ? "Show fewer" : `Show all ${results.length} files`}
         </button>
       )}
@@ -1041,18 +1681,41 @@ function ResultList({
   );
 }
 
-function CombineCard({ job, onDownload, onDownloadMany, onCancel }: { job: CombineJob; onDownload: (r: ResultFile) => void; onDownloadMany: (list: ResultFile[]) => void; onCancel: () => void }) {
+function CombineCard({
+  job,
+  onDownload,
+  onDownloadMany,
+  onCancel,
+}: {
+  job: CombineJob;
+  onDownload: (r: ResultFile) => void;
+  onDownloadMany: (list: ResultFile[]) => void;
+  onCancel: () => void;
+}) {
   const t = getTool(job.toolSlug)!;
   return (
     <div className="border-t border-line px-4 py-4 sm:px-5" aria-live="polite">
       <div className="flex items-center gap-3">
         <span className="grid size-11 place-items-center">
-          <FileIcon format={t.output === "same" || t.output === "any" ? t.inputs[0] : t.output} size={34} />
+          <FileIcon
+            format={
+              t.output === "same" || t.output === "any" ? t.inputs[0] : t.output
+            }
+            size={34}
+          />
         </span>
         <div className="flex-1">
           <p className="text-sm font-semibold">{t.title}</p>
           <p className="tabular text-meta text-fg-3">
-            {job.status === "converting" ? (job.progress != null ? `Working… ${Math.round(job.progress * 100)}%` : "Working…") : job.status === "completed" ? "Finished" : job.status === "cancelled" ? "Cancelled" : "Failed"}
+            {job.status === "converting"
+              ? job.progress != null
+                ? `Working… ${Math.round(job.progress * 100)}%`
+                : "Working…"
+              : job.status === "completed"
+                ? "Finished"
+                : job.status === "cancelled"
+                  ? "Cancelled"
+                  : "Failed"}
           </p>
         </div>
         {job.status === "converting" && (
@@ -1062,13 +1725,28 @@ function CombineCard({ job, onDownload, onDownloadMany, onCancel }: { job: Combi
         )}
       </div>
       {job.status === "failed" && job.error && (
-        <p className="mt-2 flex items-start gap-2 text-meta text-danger" role="alert">
-          <CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <p
+          className="mt-2 flex items-start gap-2 text-meta text-danger"
+          role="alert"
+        >
+          <CircleAlert
+            size={15}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
           {job.error}
         </p>
       )}
-      {job.status === "completed" && <ResultList fromSlug={job.toolSlug} results={job.results} inputSize={job.inputBytes} note={job.note} onDownload={onDownload} onDownloadMany={onDownloadMany} />}
+      {job.status === "completed" && (
+        <ResultList
+          fromSlug={job.toolSlug}
+          results={job.results}
+          inputSize={job.inputBytes}
+          note={job.note}
+          onDownload={onDownload}
+          onDownloadMany={onDownloadMany}
+        />
+      )}
     </div>
   );
 }
-

@@ -21,8 +21,24 @@ export const FILE_COLORS: Record<Category, string> = {
 
 const DOC = "M8 2.5h10.2c.5 0 1 .2 1.4.6l5.8 5.8c.4.4.6.9.6 1.4V28a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 28V4A1.5 1.5 0 0 1 8 2.5Z";
 
-function Glyph({ category, color }: { category: Category; color: string }) {
+function Glyph({ category, format, color }: { category: Category; format?: string | null; color: string }) {
   const p = { stroke: color, strokeWidth: 1.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
+  // Data formats get a picture of their structure: a table for CSV, braces for JSON.
+  if (format === "csv")
+    return (
+      <g>
+        <rect x="10.5" y="7.8" width="11" height="8.6" rx="1.2" {...p} strokeWidth={1.2} />
+        <path d="M10.5 10.7h11M10.5 13.5h11M14.2 7.8v8.6M17.8 7.8v8.6" stroke={color} strokeWidth={1} />
+        <path d="M10.5 9c0-.7.5-1.2 1.2-1.2h8.6c.7 0 1.2.5 1.2 1.2v1.7h-11V9Z" fill={color} fillOpacity={0.25} />
+      </g>
+    );
+  if (format === "json")
+    return (
+      <g>
+        <path d="M13.2 8c-1.3 0-1.9.6-1.9 1.8v1.1c0 .7-.4 1.1-1.1 1.1.7 0 1.1.4 1.1 1.1v1.1c0 1.2.6 1.8 1.9 1.8M18.8 8c1.3 0 1.9.6 1.9 1.8v1.1c0 .7.4 1.1 1.1 1.1-.7 0-1.1.4-1.1 1.1v1.1c0 1.2-.6 1.8-1.9 1.8" {...p} strokeWidth={1.3} />
+        <circle cx="16" cy="12" r="1" fill={color} />
+      </g>
+    );
   switch (category) {
     case "image":
       return (
@@ -56,12 +72,15 @@ export function FileIcon({
   label,
   category,
   size = 32,
+  stacked = false,
   className,
 }: {
   format?: string | null;
   label?: string;
   category?: Category;
   size?: number | string;
+  /** Draw sheets behind the file, for results made from several files (a merged PDF). */
+  stacked?: boolean;
   className?: string;
 }) {
   const info = format ? FORMATS[format] : undefined;
@@ -71,10 +90,16 @@ export function FileIcon({
   const bandW = text.length >= 4 ? 19 : text.length === 3 ? 16 : 13;
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" className={cn("shrink-0 overflow-visible", className)}>
+      {stacked && (
+        <>
+          <path d={DOC} transform="translate(3.2 -2.6)" fill="#f4f4f5" stroke="#d5d5db" strokeWidth={1} />
+          <path d={DOC} transform="translate(1.6 -1.3)" fill="#fafafa" stroke="#d5d5db" strokeWidth={1} />
+        </>
+      )}
       <path d={DOC} transform="translate(0 1)" fill="#111111" fillOpacity={0.07} />
       <path d={DOC} fill="#ffffff" stroke="#d5d5db" strokeWidth={1} />
       <path d="M18.6 2.7V8a1.6 1.6 0 0 0 1.6 1.6h5.6" fill={color} fillOpacity={0.12} stroke="#d5d5db" strokeWidth={1} strokeLinejoin="round" />
-      <Glyph category={cat} color={color} />
+      <Glyph category={cat} format={format} color={color} />
       <rect x="3" y="19" width={bandW} height="8" rx="1.75" fill={color} />
       <text
         x={3 + bandW / 2}

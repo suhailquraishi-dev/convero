@@ -105,3 +105,23 @@ Live site (main at cfa8d7d) checked again with Playwright at 9 widths and axe on
 | P3.11 | Finished files gave no visual confirmation beyond a colour change | **Fixed**: the Done badge settles in 220 ms (off with reduced motion) |
 
 Not changed on purpose: no ads or plans were added; HEIC and MP3 output remain planned and are not shown as available anywhere.
+
+## Phase 4 audit: hero and upload (5 December 2026)
+
+Reviewed on the rendered homepage (main at efab80b) with Playwright: a full loop of the animation frame by frame, and the drop zone in default, hover, drag, invalid drag, selected, processing and error states. Before and after screenshots and recordings are in `docs/media/phase4/`.
+
+| # | Issue | Status |
+| --- | --- | --- |
+| P4.1 | The animation moved every 1.05 s; a result was visible for about a second before the next files arrived | **Fixed**: about 1.7 s to read the inputs, 3.6 s to read the result |
+| P4.2 | Most frames showed half a story (inputs without outputs, or the reverse), and the mark sat between empty sides | **Fixed**: inputs leave grey ghosts, so every held frame shows both sides; the reduced-motion frame shows a complete scenario |
+| P4.3 | No visible link between an input and its output | **Fixed**: each output settles on its input's row, lanes draw as files travel, and the caption names the conversions |
+| P4.4 | Files moved together in straight lines with a springy overshoot | **Fixed**: staggered by 330 ms on curved paths, no overshoot |
+| P4.5 | The animation showed only image conversions in most frames | **Fixed**: four scenarios (convert across images, audio and data; compress; merge; bundle) |
+| P4.6 | Headline and animation sat side by side, and the uploader below them; three blocks rather than one composition | **Fixed**: one centred axis: headline, line, animation, drop zone, trust line, shortcuts |
+| P4.7 | The drop zone was a dashed box inside a bordered card, with the privacy note inside it | **Fixed**: one surface; privacy moved to the trust line below |
+| P4.8 | Valid and invalid drags looked identical ("Drop to add files" over a blurred page) | **Fixed**: red "Release to add files" on the zone itself; amber "These files can't be used here" on tool pages when no dragged type fits |
+| P4.9 | The animation kept running while files were converting | **Fixed**: it folds away and pauses while the workspace has files |
+| P4.10 | Tool pages advertised one size limit ("up to 80 MB") while the size check used another | **Fixed**: the check uses the advertised `maxSizeMB` |
+| P4.11 | CSV and JSON icons used the same code glyph | **Fixed**: table glyph for CSV, braces for JSON; `stacked` variant for merged results |
+
+Not changed: the rest of the site, any tool behaviour, ads or plans.
