@@ -214,14 +214,21 @@ export function FormatPicker({
         ) : (
           <>
             {current ? (
-              <FileIcon format={iconFormat(current)} size={24} />
+              <FileIcon format={iconFormat(current)} size={24} className="max-[400px]:hidden" />
             ) : null}
             <span className="min-w-0 flex-1 truncate">
-              {current
-                ? current.kind === "convert" && !current.action.includes(" ")
-                  ? `To ${current.action}`
-                  : current.action
-                : "Choose output"}
+              {current ? (
+                current.kind === "convert" && !current.action.includes(" ") ? (
+                  <>
+                    <span className="hidden sm:inline">To </span>
+                    {current.action}
+                  </>
+                ) : (
+                  current.action
+                )
+              ) : (
+                "Choose output"
+              )}
             </span>
             <ChevronDown
               size={16}
