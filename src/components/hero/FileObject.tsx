@@ -44,22 +44,12 @@ function Art({ x, y, w, h, c, clip }: { x: number; y: number; w: number; h: numb
   return (
     <g>
       <defs>
-        <clipPath id={`art${id}`}>{clip === "circle" ? <circle cx={bx(0.5)} cy={by(0.5)} r={Math.min(w, h) / 2} /> : <rect x={x} y={y} width={w} height={h} rx={6} />}</clipPath>
-        <linearGradient id={`sky${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe3cf" />
-          <stop offset="1" stopColor="#fff6ef" />
-        </linearGradient>
+        <clipPath id={`art${id}`}>{clip === "circle" ? <circle cx={bx(0.5)} cy={by(0.5)} r={Math.min(w, h) / 2} /> : <rect x={x} y={y} width={w} height={h} rx={5} />}</clipPath>
       </defs>
       <g clipPath={`url(#art${id})`}>
-        <rect x={x} y={y} width={w} height={h} fill={`url(#sky${id})`} />
-        <circle cx={bx(0.66)} cy={by(0.36)} r={Math.min(w, h) * 0.13} fill="#ff9b5e" />
-        <g fill="#fff">
-          <circle cx={bx(0.28)} cy={by(0.3)} r={h * 0.065} />
-          <circle cx={bx(0.36)} cy={by(0.26)} r={h * 0.085} />
-          <rect x={bx(0.22)} y={by(0.285)} width={w * 0.24} height={h * 0.08} rx={h * 0.04} />
-        </g>
-        <path d={`M${x} ${by(1)} V${by(0.64)} L${bx(0.3)} ${by(0.44)} L${bx(0.55)} ${by(0.62)} L${bx(0.8)} ${by(0.48)} L${bx(1)} ${by(0.62)} V${by(1)}Z`} fill={c} fillOpacity={0.4} />
-        <path d={`M${x} ${by(1)} V${by(0.8)} L${bx(0.26)} ${by(0.62)} L${bx(0.52)} ${by(0.84)} L${bx(0.74)} ${by(0.7)} L${bx(1)} ${by(0.86)} V${by(1)}Z`} fill={c} />
+        <rect x={x} y={y} width={w} height={h} fill={c} fillOpacity={0.12} />
+        <circle cx={bx(0.68)} cy={by(0.34)} r={Math.min(w, h) * 0.12} fill={c} fillOpacity={0.55} />
+        <path d={`M${x} ${by(1)} V${by(0.72)} L${bx(0.34)} ${by(0.46)} L${bx(0.62)} ${by(0.7)} L${bx(0.8)} ${by(0.56)} L${bx(1)} ${by(0.72)} V${by(1)}Z`} fill={c} />
       </g>
     </g>
   );
@@ -73,8 +63,8 @@ function Checker({ x, y, w, h }: { x: number; y: number; w: number; h: number })
       <defs>
         <pattern id={`chk${id}`} width="8" height="8" patternUnits="userSpaceOnUse" x={x} y={y}>
           <rect width="8" height="8" fill="#fff" />
-          <rect width="4" height="4" fill="#ececef" />
-          <rect x="4" y="4" width="4" height="4" fill="#ececef" />
+          <rect width="4" height="4" fill="#efeff1" />
+          <rect x="4" y="4" width="4" height="4" fill="#efeff1" />
         </pattern>
       </defs>
       <rect x={x} y={y} width={w} height={h} rx="6" fill={`url(#chk${id})`} />
@@ -88,9 +78,9 @@ function Picture({ c, mode }: { c: string; mode: "alpha" | "filled" | "plain" })
   return (
     <g>
       <Checker x={11} y={14} w={74} h={70} />
-      {mode === "filled" && <rect data-part="fill" x="11" y="14" width="74" height="70" rx="6" fill="#fff1e8" />}
-      <Art x={20} y={16} w={56} h={66} c={c} clip="circle" />
-      <rect x="11" y="14" width="74" height="70" rx="6" fill="none" stroke="#111" strokeOpacity={0.06} />
+      {mode === "filled" && <rect x="11" y="14" width="74" height="70" rx="6" fill="#fff" />}
+      <Art x={20} y={18} w={56} h={62} c={c} clip="circle" />
+      <rect x="11" y="14" width="74" height="70" rx="6" fill="none" stroke="#111" strokeOpacity={0.07} />
     </g>
   );
 }
@@ -102,39 +92,25 @@ function Line({ x, y, w, fill = GREY_2, part, n }: { x: number; y: number; w: nu
 function Doc({ c }: { c: string }) {
   return (
     <g>
-      <rect x="13" y="15" width="34" height="6" rx="3" fill={INK} />
-      <Line x={13} y={26} w={22} fill={c} />
-      {[36, 42.5, 49].map((y, k) => (
-        <Line key={y} x={13} y={y} w={[64, 56, 60][k]} />
-      ))}
-      <Art x={13} y={57} w={30} h={24} c={c} clip="rect" />
-      {[59, 65.5, 72, 78.5].map((y, k) => (
-        <Line key={y} x={48} y={y} w={[33, 27, 31, 20][k]} />
+      <rect x="14" y="17" width="36" height="6" rx="3" fill={INK} />
+      <Line x={14} y={29} w={20} fill={c} />
+      {[41, 49, 57, 65, 73].map((y, k) => (
+        <Line key={y} x={14} y={y} w={[66, 58, 63, 52, 40][k]} />
       ))}
     </g>
   );
 }
 
-/** PDF pages saved as images: two picture cards fanned out on the sheet. */
+/** A PDF page saved as an image: the page, framed as a picture. */
 function Pages({ c }: { c: string }) {
-  const card = (n: number, rot: number, dx: number) => (
-    <g data-part="page" style={i(n)} transform={`translate(${dx} 0) rotate(${rot} 48 49)`}>
-      <rect x="27" y="22" width="42" height="54" rx="3.5" fill="#fff" stroke="#111" strokeOpacity={0.1} />
-      <rect x="31.5" y="26.5" width="15" height="3.2" rx="1.6" fill={INK} />
-      {[32.5, 36.5].map((y, k) => (
-        <rect key={y} x="31.5" y={y} width={[31, 26][k]} height="2.2" rx="1.1" fill={GREY_2} />
-      ))}
-      <Art x={31.5} y={41} w={33} h={18} c={FILE_COLORS.pdf} clip="rect" />
-      {[63, 67, 71].map((y, k) => (
-        <rect key={y} x="31.5" y={y} width={[30, 24, 19][k]} height="2.2" rx="1.1" fill={GREY_2} />
-      ))}
-    </g>
-  );
   return (
     <g>
-      <rect x="11" y="14" width="74" height="70" rx="8" fill={c} fillOpacity={0.08} />
-      {card(0, -8, -8)}
-      {card(1, 6, 7)}
+      <rect x="11" y="14" width="74" height="70" rx="6" fill={c} fillOpacity={0.12} />
+      <rect x="26" y="21" width="44" height="56" rx="3" fill="#fff" />
+      <rect x="31" y="27" width="20" height="4" rx="2" fill={INK} />
+      {[36, 42, 48, 54, 60, 66].map((y, k) => (
+        <rect key={y} x="31" y={y} width={[34, 28, 32, 26, 30, 18][k]} height="2.6" rx="1.3" fill={GREY_2} />
+      ))}
     </g>
   );
 }
@@ -190,7 +166,6 @@ function Table({ c }: { c: string }) {
       ))}
       {rows.map((y, r) => (
         <g key={y}>
-          <rect data-part="row" style={i(r)} x="11.5" y={y - 6} width="73" height="12" fill={c} fillOpacity={0.14} opacity={0} />
           {cols.map((x, col) => (
             <rect key={col} x={x + 3} y={y - 1.7} width={[16, 12, 18, 10][(r + col) % 4]} height="3.4" rx="1.7" fill={col === 0 ? "#a1a1aa" : GREY_2} />
           ))}
@@ -213,25 +188,20 @@ function Json({ c }: { c: string }) {
   return (
     <g>
       <rect x="11" y="14" width="74" height="70" rx="6" fill="#18181b" />
-      {[24, 34, 44, 54, 64, 74].map((y, k) => (
-        <text key={y} x="16" y={y + 2.4} fill="#52525b" fontSize="6" {...mono}>
-          {k + 1}
-        </text>
-      ))}
-      <text x="25" y="27" fill="#f4f4f5" fontSize="8.5" {...mono}>
+      <text x="18" y="29" fill="#f4f4f5" fontSize="8.5" {...mono}>
         {"[{"}
       </text>
       {lines.map(([kw, vc, vw], k) => {
-        const y = 34 + k * 10;
+        const y = 37 + k * 9;
         return (
           <g key={y} data-part="line" style={i(k)}>
-            <rect x="31" y={y - 1.7} width={kw} height="3.4" rx="1.7" fill="#93b4ff" />
-            <rect x={34 + kw} y={y - 1.7} width="2" height="3.4" rx="1" fill="#71717a" />
-            <rect x={39 + kw} y={y - 1.7} width={vw} height="3.4" rx="1.7" fill={vc} />
+            <rect x="24" y={y - 1.7} width={kw} height="3.4" rx="1.7" fill="#93b4ff" />
+            <rect x={27 + kw} y={y - 1.7} width="2" height="3.4" rx="1" fill="#71717a" />
+            <rect x={32 + kw} y={y - 1.7} width={vw} height="3.4" rx="1.7" fill={vc} />
           </g>
         );
       })}
-      <text x="25" y="77" fill="#f4f4f5" fontSize="8.5" {...mono}>
+      <text x="18" y="76" fill="#f4f4f5" fontSize="8.5" {...mono}>
         {"}]"}
       </text>
       <rect x="11" y="14" width="74" height="70" rx="6" fill="none" stroke={c} strokeOpacity={0.35} />
@@ -298,7 +268,6 @@ export function FileObject({
       <text x={11 + pill / 2} y="105.4" textAnchor="middle" fill="#fff" fontSize="10.5" fontWeight={700} letterSpacing="0.06em" fontFamily="var(--font-manrope), system-ui, sans-serif">
         {text}
       </text>
-      <rect x={17 + pill} y="100.3" width={Math.max(8, 74 - pill - 10)} height="3.4" rx="1.7" fill={GREY} />
     </svg>
   );
 }

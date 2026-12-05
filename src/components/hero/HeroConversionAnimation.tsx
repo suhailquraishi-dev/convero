@@ -10,12 +10,9 @@ import { HERO_SCENES, Scene, validScenes } from "./scenes";
  * Choreography of one scene (ms from its start; P is when processing starts):
  *   0        the input file appears (550 ms)
  *   to P     recognition; merge aligns its two documents, trim marks its selection
- *   P        a pulse carries the file to the engine; a scan line reads the input
- *   P+250    the engine ring fills (1500 ms) while the path marches
- *   P+1650   a pulse leaves the engine
- *   O=P+1900 the result grows out of the path and its contents settle in
+ *   P+250    the engine ring fills (1500 ms) and the path turns red
+ *   O=P+1900 the result appears
  *   O+1300   a check confirms it; the scene holds, then fades as the next file appears
- * A convert scene lasts about 6.4 s; the four homepage scenes loop in about 26 s.
  */
 const P_START: Record<Scene["kind"], number> = { convert: 900, merge: 1700, trim: 1800, restructure: 900 };
 const TO_OUT = 1900;
@@ -51,22 +48,18 @@ function sceneVars(scene: Scene, shift: number) {
   } as React.CSSProperties;
 }
 
-/** One scene: the input on the left, the engine at work, the result on the right. */
+/** One scene: the input on the left, the engine ring, the result on the right. */
 function SceneLayer({ scene, shift, still }: { scene: Scene; shift: number; still: boolean }) {
-  const P = P_START[scene.kind] - shift;
   const merge = scene.kind === "merge";
   return (
     <div className={cn("hz-scene absolute inset-0", still && "hz-still")} data-kind={scene.kind} style={sceneVars(scene, shift)}>
-      {/* Engine state for this scene: halo, marching path and filling ring. */}
+      {/* Engine state for this scene: the path and ring light up while it works. */}
       <div className="hz-path hz-path-on" />
       <div className="hz-engine z-10">
-        <span className="hz-halo absolute -inset-3 rounded-full bg-[radial-gradient(closest-side,rgb(230_0_35/0.16),transparent)]" />
         <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
           <circle className="hz-arc" cx="50" cy="50" r="47" fill="none" stroke="#e60023" strokeWidth="3.5" strokeLinecap="round" pathLength={100} />
         </svg>
       </div>
-      <span className="hz-pulse z-20" style={{ "--x0": "var(--xin)", "--dx": "calc(50cqw - var(--xin) - var(--eng) / 2)", "--d": ms(P) } as React.CSSProperties} />
-      <span className="hz-pulse z-20" style={{ "--x0": "calc(50cqw + var(--eng) / 2)", "--dx": "calc(var(--xout) - 50cqw - var(--eng) / 2 - var(--fw) * 0.3)", "--d": ms(P + 1650) } as React.CSSProperties} />
 
       <div className="hz-file hz-file-in hz-in z-10">
         {merge && (
@@ -77,12 +70,11 @@ function SceneLayer({ scene, shift, still }: { scene: Scene; shift: number; stil
         <div className={cn("absolute inset-0", merge && "hz-merge-b")}>
           <FileObject format={scene.input.format} content={scene.input.content} stacked={scene.input.stacked} className="size-full" />
         </div>
-        <span className="hz-scan" />
       </div>
 
       <div className="hz-file hz-file-out hz-out z-10">
         <FileObject format={scene.output.format} content={scene.output.content} stacked={scene.output.stacked} className="size-full" />
-        <span className="hz-check absolute -right-1.5 -top-1.5 grid size-[calc(var(--fw)*0.22)] place-items-center rounded-full bg-success text-white shadow-[0_0_0_3px_#fff,0_4px_10px_rgb(17_17_17/0.2)]">
+        <span className="hz-check absolute -right-1 -top-1 grid size-[calc(var(--fw)*0.2)] place-items-center rounded-full bg-success text-white shadow-[0_0_0_3px_var(--color-sunken)]">
           <Check className="size-[58%]" strokeWidth={3} aria-hidden="true" />
         </span>
       </div>
@@ -151,20 +143,17 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
         aria-hidden="true"
         data-paused={!running || undefined}
         data-busy={busy || undefined}
-        className="hz relative h-[236px] w-full select-none overflow-hidden rounded-[28px] border border-line bg-surface [--bar:52px] [container-type:size] shadow-[0_24px_48px_-32px_rgb(17_17_17/0.25)] sm:h-[268px] lg:h-[304px]"
+        className="hz relative h-[210px] w-full select-none [--bar:52px] [container-type:size] sm:h-[250px] lg:h-[290px]"
       >
         <div className="hz-stage absolute inset-0">
-          {/* Soft dot grid and a warm glow behind the engine. */}
-          <div className="absolute inset-0 bg-[radial-gradient(#e4e4e7_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]" />
-          <div className="absolute left-1/2 top-[calc((100%-var(--bar))/2)] size-[60cqh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(230_0_35/0.06),transparent)]" />
           <div className="hz-path" />
 
           {/* The engine: the official mark on a round tile. Each scene draws its own ring on top. */}
-          <div className="hz-engine grid place-items-center rounded-full border border-line bg-white shadow-[0_12px_28px_-14px_rgb(17_17_17/0.35)]">
+          <div className="hz-engine grid place-items-center rounded-full border border-line bg-white">
             <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
               <circle cx="50" cy="50" r="47" fill="none" stroke="#f1f1f3" strokeWidth="3.5" />
             </svg>
-            <svg key={current.key} viewBox="-1 -7 158 158" className={cn("hz-mark relative size-[46%]", reduced && "hz-still")} style={sceneVars(scene, current.shift)}>
+            <svg viewBox="-1 -7 158 158" className="relative size-[44%]">
               <path fill="#E60023" d={MARK} />
             </svg>
           </div>
