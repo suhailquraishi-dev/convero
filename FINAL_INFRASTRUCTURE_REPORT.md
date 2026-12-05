@@ -15,7 +15,7 @@ Status key: **Done** = configured and verified. **Configured** = set up, verific
 | Uptime monitoring (UptimeRobot) | Done | 5 monitors, 5-minute checks, email alerts; test alert sent |
 | Bing Webmaster Tools | Done | Site verified, sitemap submitted, 9 URLs submitted |
 | Hosting and cost review | Done | Usage well under Hobby limits. Pro upgrade is a pending approval |
-| AdSense consent message | Configured | Draft prepared for convero.online; you press Publish |
+| AdSense consent message | Done | Published for convero.online on 6 Dec 2026 |
 | Final QA | Done (automated) | 84 of 84 sitemap URLs pass. Real-device checklist below is manual |
 | Account security | Pending | Findings and migration steps below. Nothing was changed |
 
@@ -202,7 +202,7 @@ The two test issues can be resolved in Sentry once you have seen them.
 
 - Ads stay inactive: `NEXT_PUBLIC_ADS` is not set, Auto ads stay off.
 - Third-party script review: GoatCounter and Sentry run no third-party code (Convero's own code sends the requests). The only third-party script is Google's ad script, which loads in the head during review (`NEXT_PUBLIC_ADSENSE_SCRIPT` unset) for site verification and serves no ads while `NEXT_PUBLIC_ADS` is off. File contents never leave the tab, and the e2e privacy test confirms no request carries file data. Limitation: any script on the page, including Google's, can technically read what the page shows, such as file names in the file list and previews. Convero cannot prevent that inside one page; it is covered in the privacy policy wording and listed in section 13.
-- **Consent message prepared (draft, not published):** Privacy and messaging, European regulations, message "Convero EEA UK CH consent" for `convero.online`: site name "Convero", privacy policy `https://convero.online/privacy`, logo (the site icon), English. Buttons: Consent, **Do not consent (on for all 32 EEA, UK and Swiss countries)**, Manage options. Close (do not consent) off. "Optimise consent message" off, so every visitor gets the same standard message instead of a revenue-optimised variant. You publish it with the Publish switch on its row; it only shows once the ad script serves ads.
+- **Consent message published (6 Dec 2026):** Privacy and messaging, European regulations, message "Convero EEA UK CH consent" for `convero.online`: site name "Convero", privacy policy `https://convero.online/privacy`, logo (the site icon), English. Buttons: Consent, **Do not consent (on for all 32 EEA, UK and Swiss countries)**, Manage options. Close (do not consent) off. "Optimise consent message" off, so every visitor gets the same standard message instead of a revenue-optimised variant. Status "Published". It only shows to visitors once ads are switched on.
 - Other regions: the US state regulations message is not created yet. It is only needed once ads run for US visitors; create it the same way before switching ads on.
 - AdSense sites: `convero.online` and the old `convero-amber.vercel.app` are both listed, status "Getting ready". AdSense still shows ads.txt for convero.online as "Not found" because it has not re-crawled yet; `https://convero.online/ads.txt` returns 200 with the correct line (`google.com, pub-9779361982539537, DIRECT, f08c47fec0942fa0`). It updates on its own within a few days. The old vercel.app site can be deleted from AdSense once convero.online is approved.
 - After approval: create two display ad units, set `NEXT_PUBLIC_ADSENSE_SLOT_HOME`, `NEXT_PUBLIC_ADSENSE_SLOT_TOOL`, `NEXT_PUBLIC_ADS=1` and `NEXT_PUBLIC_ADSENSE_SCRIPT=auto`, deploy to a preview, run the e2e privacy test and check the consent message from an EU VPN, then promote.
@@ -225,11 +225,10 @@ Why it matters: if you leave the employer, codes to that address stop and you co
 ## 11. Remaining manual actions
 
 1. Confirm the UptimeRobot test alert email arrived (check spam), and turn on 2FA in UptimeRobot.
-2. AdSense, Privacy and messaging, European regulations: turn on Publish for "Convero EEA UK CH consent".
-3. Send one email each to hello@, support@ and privacy@convero.online from another address and confirm they arrive; check Cloudflare Email Routing, Activity log.
-4. Optional: set up branded sending (section 2.1).
-5. Account security steps in section 10.
-6. Real-device checklist in section 8.
+2. Send one email each to hello@, support@ and privacy@convero.online from another address and confirm they arrive; check Cloudflare Email Routing, Activity log.
+3. Optional: set up branded sending (section 2.1).
+4. Account security steps in section 10.
+5. Real-device checklist in section 8.
 
 ## 12. Pending approvals
 
@@ -237,7 +236,6 @@ Why it matters: if you leave the employer, codes to that address stop and you co
 |---|---|
 | Merge the PR for `infra/final-setup` into `main` (deploys monitoring, analytics, contact emails) | Approve after CI passes |
 | Upgrade Vercel to Pro ($20 a month) | Needed before ads go live: Vercel's Hobby terms allow non-commercial use only, and a site earning ad revenue is commercial. Not needed while ads are off |
-| Publish the AdSense consent message | Approve; it shows only when ads run |
 | Change account emails and 2FA (section 10) | Approve and do it yourself |
 
 ## 13. Security limitations
