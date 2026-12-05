@@ -22,7 +22,7 @@ export default function Help() {
       <p>Press the retry button on the file to run it again. Other files in the list are not affected.</p>
       <h2>The result is bigger than the original</h2>
       <p>
-        Lossless formats like PNG and WAV keep every detail, which can make them larger than compressed originals like JPG or MP3. Convero shows the real sizes so
+        Lossless formats like PNG and WAV keep every detail of what they are given, which can make them larger than compressed originals like JPG or MP3. Converting a JPG or MP3 to a lossless format does not bring back detail that was already lost; it only stops further loss. Convero shows the real sizes so
         you can choose a different output, or use <Link href="/compress-image">Compress image</Link>.
       </p>
       <h2>Keyboard shortcuts</h2>

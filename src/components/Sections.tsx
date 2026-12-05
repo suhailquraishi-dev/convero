@@ -75,7 +75,7 @@ export const HOME_FAQ = [
   { q: "Are my files uploaded anywhere?", a: "No. Every available tool runs inside your browser using your device's own processing. Files never leave your computer or phone." },
   { q: "Do I need an account?", a: "No. Add files, convert and download. There is nothing to sign up for." },
   { q: "Is there a file size limit?", a: "Each tool shows its limit, for example 80 MB for images and 300 MB for PDFs. The real limit is your device's memory, so very large files work best on a computer." },
-  { q: "Why is my converted file larger than the original?", a: "That happens when converting to a format with less compression, such as JPG to PNG, which is lossless. Convero always shows the real sizes before and after so you can choose another format." },
+  { q: "Why is my converted file larger than the original?", a: "That happens when converting to a format with less compression, such as JPG to PNG. PNG is lossless, so it stores every pixel in full, but it cannot restore detail the JPG already lost. Convero always shows the real sizes before and after so you can choose another format." },
   { q: "Can I convert many files at once?", a: "Yes. Add up to 100 files, choose an output for each or set one for all, and download everything as a single ZIP." },
   { q: "Which browsers are supported?", a: "Recent versions of Chrome, Edge, Firefox and Safari. Some formats, such as AVIF input, depend on what your browser can decode, and Convero tells you when a file can't be read." },
 ];

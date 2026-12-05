@@ -220,47 +220,162 @@ body {
 }
 
 /* Hero conversion animation. Timings live in HeroConversionAnimation.tsx and
-   reach each element as delays (--t, --t-in, ...), so one clock drives the
-   whole story and pausing the CSS pauses everything. Easing: --hz-ease. */
+   reach each element as delays (--t-in, --t-p, --t-out, ...), so one clock drives
+   the whole story and pausing the CSS pauses everything. Easing: --hz-ease. */
 .hz {
   --hz-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fw: clamp(72px, 23cqw, 136px);
+  --hz-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --fw: clamp(80px, 25cqw, 148px);
   --fh: calc(var(--fw) * 136 / 112);
-  --mid: calc((100cqh - var(--bar)) / 2);
+  --mid: calc((100cqh - var(--bar)) / 2 + 8px);
+  --xin: 21cqw;
+  --xout: 79cqw;
+  --eng: clamp(56px, 13cqw, 80px);
 }
-/* The gate spans the file's height, not the whole stage. */
-.hz-gate {
-  top: calc(var(--mid) - var(--fh) / 2 - 12px);
-  height: calc(var(--fh) + 24px);
-}
-.hz-slot {
-  /* Subtle depth: files sit just above the page. */
-  filter: drop-shadow(0 8px 12px rgb(17 17 17 / 0.07)) drop-shadow(0 1px 2px rgb(17 17 17 / 0.05));
+/* A file on the stage, centred on its x position. */
+.hz-file {
   position: absolute;
   top: calc(var(--mid) - var(--fh) / 2);
-  left: calc(18cqw - var(--fw) / 2);
   width: var(--fw);
   height: var(--fh);
+  filter: drop-shadow(0 14px 18px rgb(17 17 17 / 0.08)) drop-shadow(0 2px 3px rgb(17 17 17 / 0.06));
 }
-.hz-slot-right {
-  left: calc(18cqw - 50cqw - var(--fw) / 2);
+.hz-file-in { left: calc(var(--xin) - var(--fw) / 2); }
+.hz-file-out { left: calc(var(--xout) - var(--fw) / 2); }
+
+/* The path between the files, and the brighter copy that marches while the engine works. */
+.hz-path {
+  position: absolute;
+  left: var(--xin);
+  right: calc(100cqw - var(--xout));
+  top: calc(var(--mid) - 1px);
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--hz-dash, #d4d4d8) 0 6px, transparent 6px 12px);
 }
-/* Approach the gate (1000 ms), cross it at an even pace (1200 ms), settle (600 ms). */
-@keyframes hz-travel {
-  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
-  35.7% { translate: calc(32cqw - var(--fw) / 2) 0; animation-timing-function: linear; }
-  78.6% { translate: calc(32cqw + var(--fw) / 2) 0; animation-timing-function: var(--hz-ease); }
-  100% { translate: 64cqw 0; }
+.hz-path-on {
+  --hz-dash: rgb(230 0 35 / 0.55);
+  opacity: 0;
+  animation: hz-march 600ms linear infinite, hz-active 2200ms ease var(--t-p) both;
 }
-.hz-travel { animation: hz-travel 2800ms var(--t) both; }
+@keyframes hz-march { to { background-position: 12px 0; } }
+
+/* Pulses carry the file along the path: input to engine, then engine to output. */
+.hz-pulse {
+  position: absolute;
+  top: calc(var(--mid) - 5px);
+  left: calc(var(--x0) - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #e60023;
+  box-shadow: 0 0 0 4px rgb(230 0 35 / 0.14), 0 0 14px rgb(230 0 35 / 0.45);
+  opacity: 0;
+  animation: hz-pulse 650ms cubic-bezier(0.45, 0, 0.55, 1) var(--d) both;
+}
+@keyframes hz-pulse {
+  0% { opacity: 0; translate: 0 0; scale: 0.6; }
+  20% { opacity: 1; scale: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; translate: var(--dx) 0; scale: 0.7; }
+}
+
+/* Engine: a ring fills while the file is processed; the mark breathes once. */
+.hz-engine {
+  position: absolute;
+  left: calc(50cqw - var(--eng) / 2);
+  top: calc(var(--mid) - var(--eng) / 2);
+  width: var(--eng);
+  height: var(--eng);
+}
+.hz-halo { opacity: 0; animation: hz-active 1900ms ease var(--t-p) both; }
+.hz-arc { stroke-dasharray: 100; stroke-dashoffset: 100; animation: hz-arc 1500ms cubic-bezier(0.5, 0, 0.3, 1) calc(var(--t-p) + 250ms) both; }
+@keyframes hz-arc {
+  0% { stroke-dashoffset: 100; opacity: 1; }
+  85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.hz-mark { animation: hz-breathe 1500ms ease-in-out calc(var(--t-p) + 250ms) both; }
+@keyframes hz-breathe {
+  0%, 100% { scale: 1; rotate: 0deg; }
+  45% { scale: 0.86; rotate: -8deg; }
+  70% { scale: 1.06; rotate: 0deg; }
+}
+@keyframes hz-active {
+  0% { opacity: 0; }
+  12%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Input: appears, then a scan line reads it while the engine works. */
 @keyframes hz-appear {
-  from { opacity: 0; translate: -12px 0; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; translate: 0 10px; scale: 0.96; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
 }
-.hz-appear { animation: hz-appear 500ms var(--hz-ease) var(--t-in) both; }
+.hz-in { animation: hz-appear 550ms var(--hz-ease) var(--t-in) both; }
+.hz-scan {
+  position: absolute;
+  left: 16%;
+  right: 20%;
+  top: 9%;
+  height: 2px;
+  border-radius: 2px;
+  background: #e60023;
+  box-shadow: 0 0 10px 2px rgb(230 0 35 / 0.35);
+  opacity: 0;
+  animation: hz-scan 1300ms cubic-bezier(0.45, 0, 0.55, 1) var(--t-p) both;
+}
+@keyframes hz-scan {
+  0% { opacity: 0; top: 9%; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; top: 66%; }
+}
+
+/* Output: grows out of the path, then its contents settle in. */
+@keyframes hz-emerge {
+  from { opacity: 0; translate: -18px 0; scale: 0.88; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+.hz-out { animation: hz-emerge 600ms var(--hz-ease) var(--t-o) both; }
+@keyframes hz-check {
+  from { opacity: 0; scale: 0.4; }
+  to { opacity: 1; scale: 1; }
+}
+.hz-check { animation: hz-check 500ms var(--hz-spring) var(--t-check) both; }
 @keyframes hz-scene-out { to { opacity: 0; } }
 .hz-scene { animation: hz-scene-out 400ms ease var(--t-out) forwards; }
 
+/* Parts inside the files. SVG parts scale around their own box. */
+.hz-scene [data-part] { transform-box: fill-box; }
+@keyframes hz-grow-x { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes hz-grow-y { from { scale: 1 0; } to { scale: 1 1; } }
+@keyframes hz-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hz-dim { from { opacity: 1; } to { opacity: 0.22; } }
+@keyframes hz-blink {
+  0%, 100% { opacity: 0; }
+  30%, 60% { opacity: 1; }
+}
+@keyframes hz-line {
+  from { opacity: 0; scale: 0.2 1; }
+  to { opacity: 1; scale: 1 1; }
+}
+@keyframes hz-deal {
+  from { opacity: 0; translate: -10px 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* PNG to JPG: the background colour sweeps in under the artwork. */
+.hz-out [data-part="fill"] { transform-origin: left; animation: hz-grow-x 700ms var(--hz-ease) calc(var(--t-o) + 350ms) both; }
+/* MP3 to WAV: bars rebuild one by one, the progress line runs to the end. */
+.hz-out [data-part="bar"] { transform-origin: center; animation: hz-grow-y 420ms var(--hz-spring) calc(var(--t-o) + 200ms + var(--i) * 40ms) both; }
+.hz-out [data-part="playhead"] { transform-origin: left; animation: hz-grow-x 900ms var(--hz-ease) calc(var(--t-o) + 200ms) both; }
+/* PDF to PNG: pages are dealt out as pictures. */
+.hz-out [data-part="page"] { animation: hz-deal 500ms var(--hz-ease) calc(var(--t-o) + 200ms + var(--i) * 220ms) both; }
+/* CSV to JSON: each row lights up as it is read, and comes out as a line of JSON. */
+.hz-in [data-part="row"] { animation: hz-blink 520ms ease calc(var(--t-p) + 250ms + var(--i) * 300ms) both; }
+.hz-out [data-part="line"] { transform-origin: left; animation: hz-line 380ms var(--hz-ease) calc(var(--t-o) + 150ms + var(--i) * 150ms) both; }
+/* Trim: the kept range is marked, then the rest dims. */
+.hz-in [data-part="selection"] { animation: hz-show 500ms var(--hz-ease) var(--t-sel) both; }
+.hz-in [data-part="cut"] { animation: hz-dim 400ms ease var(--t-cut) both; }
 /* Merge: two fanned documents align into one stack. */
 @keyframes hz-merge-a {
   from { translate: -16% -4%; rotate: -7deg; }
@@ -273,38 +388,6 @@ body {
 .hz-merge-a { animation: hz-merge-a 600ms var(--hz-ease) var(--t-align) both; }
 .hz-merge-b { animation: hz-merge-b 600ms var(--hz-ease) var(--t-align) both; }
 
-/* Trim: the kept range is marked, then the rest dims. */
-@keyframes hz-show { from { opacity: 0; } to { opacity: 1; } }
-@keyframes hz-dim { from { opacity: 1; } to { opacity: 0.22; } }
-.hz-scene [data-part="selection"] { animation: hz-show 500ms var(--hz-ease) var(--t-sel) both; }
-.hz-scene [data-part="cut"] { animation: hz-dim 400ms ease var(--t-cut) both; }
-
-/* Result confirmed. */
-@keyframes hz-check {
-  from { opacity: 0; scale: 0.6; }
-  to { opacity: 1; scale: 1; }
-}
-.hz-check { animation: hz-check 450ms var(--hz-ease) var(--t-check) both; }
-
-/* Engine: active while the file crosses the gate, then rests. */
-@keyframes hz-active {
-  0% { opacity: 0; }
-  12%, 72% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes hz-progress {
-  0%, 24% { scale: 0 1; opacity: 1; }
-  72% { scale: 1 1; opacity: 1; }
-  100% { scale: 1 1; opacity: 0; }
-}
-@keyframes hz-mark {
-  0%, 100% { scale: 1; }
-  50% { scale: 0.9; }
-}
-.hz-ring { animation: hz-active 2500ms ease calc(var(--t) + 400ms) both; }
-.hz-gate-on { animation: hz-active 2500ms ease calc(var(--t) + 400ms) both; }
-.hz-progress { animation: hz-progress 2500ms linear calc(var(--t) + 400ms) both; }
-.hz-mark { animation: hz-mark 1200ms var(--hz-ease) calc(var(--t) + 1000ms) both; }
 .hz-caption { animation: hz-show 400ms ease both; }
 
 /* The scene clock. */
@@ -317,16 +400,13 @@ body {
 /* Reduced motion: one complete frame, original on the left, result on the right. */
 .hz-still,
 .hz-still * { animation: none !important; }
-.hz-still .hz-slot-right .hz-travel { translate: 64cqw 0; }
 .hz-still .hz-merge-a { translate: 8% -6%; }
 .hz-still [data-part="cut"] { opacity: 0.22; }
-.hz-still .hz-ring,
-.hz-still .hz-progress,
-.hz-still .hz-gate-on { opacity: 0; }
+.hz-still .hz-arc { stroke-dashoffset: 0; }
 
 /* While the converter is in use the illustration steps back; the caption stays legible. */
-.hz > :not(.hz-bar) { transition: opacity 300ms ease; }
-.hz[data-busy] > :not(.hz-bar) { opacity: 0.35; }
+.hz-stage { transition: opacity 300ms ease; }
+.hz[data-busy] .hz-stage { opacity: 0.35; }
 
 .hz[data-paused] * {
   animation-play-state: paused !important;

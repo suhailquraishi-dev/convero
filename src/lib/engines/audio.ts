@@ -1,3 +1,4 @@
+import { sniffSampleRate } from "./audio-rate";
 import type { Settings, Tool } from "../registry";
 import { baseName, throwIfAborted, UserError } from "../utils";
 import type { RunContext, RunResult } from "./types";
@@ -47,11 +48,21 @@ export async function runAudio(tool: Tool, files: File[], s: Settings, ctx: RunC
   const bytes = await file.arrayBuffer();
   throwIfAborted(ctx.signal);
 
+  // Browsers resample while decoding, to the decoding context's rate. Decoding at the file's own
+  // rate (read from its header) keeps "Keep original" true; unknown headers fall back to the browser's rate.
+  const nativeRate = sniffSampleRate(bytes);
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ac = new Ctx();
+  let ac: BaseAudioContext | null = null;
   let decoded: AudioBuffer;
   try {
-    decoded = await ac.decodeAudioData(bytes);
+    try {
+      if (!nativeRate) throw new Error("unknown rate");
+      ac = new OfflineAudioContext(1, 1, nativeRate);
+      decoded = await ac.decodeAudioData(bytes.slice(0));
+    } catch {
+      ac = new Ctx();
+      decoded = await ac.decodeAudioData(bytes);
+    }
   } catch {
     throw new UserError(
       ctx.formats[0] && ["mp4", "mov", "webm"].includes(ctx.formats[0])
@@ -59,7 +70,7 @@ export async function runAudio(tool: Tool, files: File[], s: Settings, ctx: RunC
         : "This audio could not be decoded. It may be damaged, or use a codec your browser can't read.",
     );
   } finally {
-    ac.close().catch(() => {});
+    if (ac instanceof AudioContext) ac.close().catch(() => {});
   }
   throwIfAborted(ctx.signal);
 
