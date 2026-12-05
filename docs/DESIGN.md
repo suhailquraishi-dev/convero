@@ -128,6 +128,8 @@ The logo kit lives in `public/brand/`:
 | `logo-horizontal-black.svg`, `logo-horizontal-white.svg` | Single colour uses |
 | `social-avatar.svg` | Source of the 180 px app icon (`src/app/apple-icon.png`) |
 
+In the site header and footer, `<Logo />` draws the official symbol inline and sets the wordmark as live text in Manrope 700 (the hero headline face), 27 px, tracking -0.04em, 134 px wide. The SVG files above keep the outlined original wordmark.
+
 `src/app/icon.svg` (favicon) is the red icon. `src/app/opengraph-image.png` is the primary lockup on white at 1200 by 630.
 
 Kit rules: Convero Red is never used for body text. Keep clear space of a quarter of the icon height around the logo, and never show the horizontal lockup narrower than 120 px (it renders at 126 px in the header).
