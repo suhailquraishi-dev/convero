@@ -9,6 +9,7 @@ import { AdSlot } from "@/components/AdSlot";
 import { Workspace } from "@/components/workspace/Workspace";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { AVAILABLE_TOOLS, getTool, Tool } from "@/lib/registry";
+import { FORMAT_FACTS, toolLimitations, toolUseCases } from "@/lib/format-facts";
 
 export const dynamicParams = false;
 
@@ -108,6 +109,8 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
           </section>
         </div>
 
+        <ToolDetails tool={tool} />
+
         {related.length > 0 && (
           <section aria-labelledby="related">
             <SectionHeading id="related" title="Related tools" />
@@ -121,5 +124,84 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </PageShell>
+  );
+}
+
+const FACT_ROWS = [
+  { key: "compression", label: "Compression" },
+  { key: "transparency", label: "Transparency" },
+  { key: "animation", label: "Animation" },
+  { key: "typicalUse", label: "Typical use" },
+] as const;
+
+/** Format comparison, limitations and use cases, all generated from src/lib/format-facts.ts. */
+function ToolDetails({ tool }: { tool: Tool }) {
+  const input = tool.inputs.length === 1 ? tool.inputs[0] : null;
+  const output = tool.output === "same" ? null : tool.output;
+  const inFacts = input ? FORMAT_FACTS[input] : undefined;
+  const outFacts = output ? FORMAT_FACTS[output] : undefined;
+  const compare = input && output && input !== output && inFacts && outFacts;
+  // Image facts like transparency mean nothing for audio, data or archives.
+  const rows = FACT_ROWS.filter((r) => !compare || inFacts[r.key] !== "Not applicable" || outFacts[r.key] !== "Not applicable");
+  const limits = toolLimitations(tool);
+  const uses = toolUseCases(tool);
+
+  return (
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-12">
+      {compare && (
+        <section aria-labelledby="compare" className="lg:col-span-2">
+          <SectionHeading id="compare" title={`${FORMATS[input].label} and ${FORMATS[output].label} compared`} />
+          <p className="mb-4 max-w-[72ch] text-body text-fg-2">{outFacts.chooseWhen}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] border-y border-line text-left text-sm">
+              <thead>
+                <tr className="border-b border-line">
+                  <th scope="col" className="py-3 pr-4 font-semibold text-fg-3">
+                    <span className="sr-only">Property</span>
+                  </th>
+                  <th scope="col" className="py-3 pr-4 font-semibold">{FORMATS[input].label}</th>
+                  <th scope="col" className="py-3 font-semibold">{FORMATS[output].label}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.key}>
+                    <th scope="row" className="py-3 pr-4 align-top font-semibold">{r.label}</th>
+                    <td className="py-3 pr-4 align-top text-fg-2">{inFacts[r.key]}</td>
+                    <td className="py-3 align-top text-fg-2">{outFacts[r.key]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {!compare && outFacts && input !== output && (
+        <section aria-labelledby="when" className="lg:col-span-2">
+          <SectionHeading id="when" title={`When to use ${FORMATS[output!].label}`} />
+          <p className="max-w-[72ch] text-body text-fg-2">
+            {outFacts.chooseWhen} {FORMATS[output!].label} is typically used for: {outFacts.typicalUse.charAt(0).toLowerCase() + outFacts.typicalUse.slice(1)}.
+          </p>
+        </section>
+      )}
+      {uses.length > 0 && (
+        <section aria-labelledby="uses">
+          <SectionHeading id="uses" title="Good for" />
+          <ul className="list-disc space-y-2 pl-5 text-body text-fg-2">
+            {uses.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section aria-labelledby="limits">
+        <SectionHeading id="limits" title="Limitations" />
+        <ul className="list-disc space-y-2 pl-5 text-body text-fg-2">
+          {limits.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }

@@ -1,28 +1,24 @@
+import { AD_SLOTS, ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC, adsenseScriptLoading, adUnitsEnabled, type AdSlotId } from "@/lib/ads";
+import { AdUnit } from "./AdUnit";
+
 /**
- * Optional advertising slot, off by default. Turn it on with
- * NEXT_PUBLIC_ADS=1 (and later the ad network's script). Rules:
- *  - Never inside or beside the uploader, file list, convert or download controls.
+ * A Google AdSense ad unit with a reserved size. Renders nothing unless all of these hold
+ * (see src/lib/ads.ts): production deploy, script not switched off, NEXT_PUBLIC_ADS=1,
+ * a slot ID for this placement, and the current route is allowed to show ads.
+ * Placement rules:
+ *  - Never inside or beside the uploader, file list, format selectors, convert or download controls, or navigation.
  *  - Always reserves its height, so an ad that loads late cannot shift the page.
  *  - Always labelled "Advertisement", and visually separate from Convero's own UI.
- * Each placement has a fixed size so layout stays predictable.
  */
-const SIZES = {
+const SIZES: Record<AdSlotId, string> = {
   /** Between content sections on wide pages. */
   "home-mid": "h-[100px] md:h-[90px]",
   /** Below a tool's supporting content, never next to the workspace. */
   "tool-content": "h-[250px] md:h-[90px]",
-} as const;
-
-export type AdSlotId = keyof typeof SIZES;
-
-export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS === "1";
+};
 
 export function AdSlot({ id }: { id: AdSlotId }) {
-  if (!ADS_ENABLED) return null;
-  return (
-    <aside aria-label="Advertisement" className="mx-auto w-full max-w-[728px]">
-      <p className="mb-1 text-xs text-fg-3">Advertisement</p>
-      <div data-ad-slot={id} className={`${SIZES[id]} w-full overflow-hidden rounded-md border border-dashed border-line bg-sunken`} />
-    </aside>
-  );
+  const slot = AD_SLOTS[id];
+  if (!adUnitsEnabled() || !slot) return null;
+  return <AdUnit client={ADSENSE_CLIENT} slot={slot} sizeClass={SIZES[id]} scriptSrc={adsenseScriptLoading() === "deferred" ? ADSENSE_SCRIPT_SRC : null} />;
 }

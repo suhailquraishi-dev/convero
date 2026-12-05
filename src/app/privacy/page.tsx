@@ -1,40 +1,83 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ProsePage } from "@/components/Prose";
 
-export const metadata: Metadata = { title: "Privacy", description: "How Convero handles your files and data.", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "How Convero handles your files and data: files are processed in your browser and never uploaded.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function Privacy() {
   return (
-    <ProsePage title="Privacy" subtitle="Plain answers about what happens to your files.">
+    <ProsePage title="Privacy policy" subtitle="Plain answers about what happens to your files and data. Last updated 5 December 2026.">
       <h2>Your files stay on your device</h2>
       <p>
-        Every tool marked as ready on Convero runs inside your web browser. The file is read, converted and saved by code running on your own
-        computer or phone. File contents and file names are not sent to Convero or to anyone else.
+        Every tool you can use on Convero runs inside your web browser. The file is read, converted and saved by code running on your own computer or phone.
+        File contents and file names are not sent to Convero or to anyone else, so Convero does not receive, store, keep or delete your files. There is no
+        retention period because there is nothing to retain.
       </p>
       <p>
-        You can check this yourself: open your browser&apos;s developer tools, go to the Network tab and run a conversion. No request carries your file.
-        Converting also keeps working if you go offline after the page has loaded.
+        You can check this yourself: open your browser&apos;s developer tools, go to the Network tab and run a conversion. No request carries your file.{" "}
+        <Link href="/security">File processing and security</Link> explains how.
       </p>
+
       <h2>What the browser keeps</h2>
       <ul>
-        <li>Converted results live in memory until you remove them, clear the list or close the tab.</li>
-        <li>Your recently used and favourite tools are stored in your browser&apos;s local storage so the search menu can show them first. Clearing site data removes them.</li>
+        <li>Converted results live in the tab&apos;s memory until you remove them, clear the list or close the tab.</li>
+        <li>
+          Your recently used and favourite tools are stored in your browser&apos;s local storage as a list of tool names, so the search menu can show them first.
+          Nothing else is stored there, and it never leaves your device. Clearing site data removes it.
+        </li>
       </ul>
-      <h2>Server processing</h2>
+
+      <h2>No accounts and no analytics</h2>
       <p>
-        Some formats, such as video and office documents, will need server processing in the future. Those tools are marked Soon and cannot be used today.
-        Before any of them is switched on, this page will explain what is uploaded, where it is stored, and when it is deleted, and the tool itself will say
-        clearly that it uploads files.
+        Convero has no accounts, sign-up or newsletter, and does not ask for your name or email to use the tools. It does not currently run analytics. If
+        analytics are ever added, this page will be updated first, and they will never include file contents, file names or file metadata.
       </p>
+
+      <h2>Hosting</h2>
+      <p>
+        The website is served by a hosting provider. Like any web server, it receives standard request information when your browser loads a page, such as your
+        IP address, the page requested and your browser&apos;s user agent, and may keep it in short-lived logs for security and reliability. These requests are
+        for the pages and code only, never for your files.
+      </p>
+
       <h2>Advertising</h2>
       <p>
-        Convero shows ads from Google AdSense to keep the tools free. Google&apos;s ad code runs on these pages and may use cookies or similar technology
-        to show and measure ads, as described in{" "}
-        <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>. Convero
-        does not share your files with the ad code: conversion happens in your browser, and file contents and names are not sent anywhere, including to Google.
+        Convero may show ads from Google AdSense to keep the tools free. When ads are shown, Google&apos;s ad code runs on those pages and Google and its
+        partners may use cookies or similar technology to show ads, including ads based on your previous visits to this and other sites, and to measure them.
+        See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a> and{" "}
+        <a href="https://policies.google.com/technologies/ads">how Google uses cookies in advertising</a>.
       </p>
-      <h2>Analytics</h2>
-      <p>Convero does not currently run analytics. If usage analytics are added, they will never include file contents, file names or file metadata.</p>
+      <ul>
+        <li>
+          You can turn off personalised ads in <a href="https://adssettings.google.com">Google&apos;s Ad Settings</a>, or opt out of some third-party vendors at{" "}
+          <a href="https://www.aboutads.info/choices/">aboutads.info</a>.
+        </li>
+        <li>In the European Economic Area, the UK and Switzerland, you are asked for consent through Google&apos;s consent message before personalised ads are used.</li>
+        <li>Convero does not share your files with ad code. Conversion happens in your browser, and file contents and names are not sent anywhere, including to Google.</li>
+      </ul>
+      <p>
+        The <Link href="/cookies">cookie policy</Link> lists what is stored in your browser.
+      </p>
+
+      <h2>Children</h2>
+      <p>Convero is a general-purpose tool and is not directed at children under 13.</p>
+
+      <h2>Future server processing</h2>
+      <p>
+        Some formats, such as video and office documents, may need server processing in the future. Those tools are listed as coming later and cannot be used
+        today. Before any of them is switched on, this page will explain what is uploaded, where it is stored and when it is deleted, and the tool itself will
+        say clearly that it uploads files.
+      </p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If this policy changes, the date at the top of this page will change too. Questions about privacy can be sent through the{" "}
+        <Link href="/contact">contact page</Link>.
+      </p>
     </ProsePage>
   );
 }
