@@ -26,7 +26,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** One quiet line under the uploader: what is true for every tool on the site. */
 function HeroTrust() {
-  const items = ["No uploads", "No sign-up", "Processed on your device"];
+  const items = ["No uploads", "No sign-up"];
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-meta text-fg-2 lg:justify-start">
       {items.map((t, i) => (
