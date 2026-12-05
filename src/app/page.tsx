@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { PageShell } from "@/components/Hero";
@@ -20,6 +21,8 @@ import {
   POPULAR,
   toolsForCategory,
 } from "@/lib/registry";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** One quiet line under the uploader: what is true for every tool on the site. */
 function HeroTrust() {
