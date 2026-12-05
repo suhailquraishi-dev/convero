@@ -234,7 +234,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         accepted.push(f);
       }
       if (!accepted.length) return;
-      track("files_added", { count: accepted.length });
+      track("files_added", { tool: tool?.slug ?? "convert", count: accepted.length });
       const fresh: Item[] = accepted.map((file) => ({
         id: uid(),
         file,
@@ -720,7 +720,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
 
   const downloadOne = (r: ResultFile) => {
     downloadBlob(r.blob, r.name);
-    track("download_initiated", { format: r.format, count: 1 });
+    track("download_initiated", { tool: tool?.slug ?? "convert", format: r.format, count: 1 });
     markDownloaded([r.id]);
     toast(`Downloaded ${r.name}`);
   };
@@ -744,7 +744,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
         `convero-${new Date().toISOString().slice(0, 10)}.zip`,
       );
       markDownloaded(list.map((r) => r.id));
-      track("download_initiated", { format: "zip", count: list.length });
+      track("download_initiated", { tool: tool?.slug ?? "convert", format: "zip", count: list.length });
       toast(`Downloaded ${list.length} files as a ZIP`);
     } catch (e) {
       setNotice(describeError(e));

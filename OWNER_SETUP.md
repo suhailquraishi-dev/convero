@@ -30,7 +30,9 @@ Set these for **Production**. Add values to Preview only where noted.
 | `NEXT_PUBLIC_ADSENSE_SCRIPT` | No | unset (`head`) during review; `auto` after approval; `0` to switch ads off | Kill switch: set `0` and redeploy |
 | `NEXT_PUBLIC_ADS` | Only after approval | `1` | Turns on the ad units |
 | `NEXT_PUBLIC_ADSENSE_SLOT_HOME`, `NEXT_PUBLIC_ADSENSE_SLOT_TOOL` | Only after approval | Ad unit IDs from AdSense | Each placement renders only with its ID |
-| `NEXT_PUBLIC_ANALYTICS_PROVIDER` | Only when analytics is set up | Provider name, e.g. `Plausible` | Turns on event sending **and** the analytics section of the privacy page |
+| `NEXT_PUBLIC_ANALYTICS_PROVIDER` | Only when analytics is set up | `GoatCounter` (set) | Turns on event sending **and** the analytics section of the privacy page |
+| `NEXT_PUBLIC_GOATCOUNTER_URL` | With the provider | `https://convero.goatcounter.com/count` (set) | Counting endpoint. Must be an `https://<code>.goatcounter.com/count` URL; anything else turns counting off |
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional | The Sentry project DSN (set) | Turns on privacy-safe error reports and the Error reports section of the privacy page. Unset it and redeploy to switch reports off |
 
 `VERCEL_ENV` and `VERCEL_PROJECT_PRODUCTION_URL` are set by Vercel. Nothing secret is needed: every variable above is public by design.
 
@@ -76,13 +78,7 @@ Set these for **Production**. Add values to Preview only where noted.
 
 ## 9. Analytics (optional; $0 to about $9 a month)
 
-1. Choose a privacy-friendly provider that supports custom events and needs no cookie banner, for example Plausible (paid), Umami (self-host or cloud) or GoatCounter (free for small sites). Check current pricing and whether it sets cookies.
-2. Add its script (in `src/app/layout.tsx`, production only), and define:
-   ```js
-   window.converoAnalytics = (name, props) => provider.track(name, props);
-   ```
-3. Set `NEXT_PUBLIC_ANALYTICS_PROVIDER` to its name and redeploy. The privacy page then describes it automatically.
-4. If the provider uses cookies, load it only after consent.
+GoatCounter is built in (`src/components/Telemetry.tsx`): no third-party script is loaded, each count is one image request built by Convero's own code, and no cookies are set. Set `NEXT_PUBLIC_ANALYTICS_PROVIDER=GoatCounter` and `NEXT_PUBLIC_GOATCOUNTER_URL`, then redeploy. The privacy page then describes it automatically. Event values pass an allowlist (`safeProps` in `src/lib/analytics.ts`), so file names and free text are dropped. To switch to another provider later, define `window.converoAnalytics` for it instead and keep the allowlist.
 
 ## 10. Real-device testing (free, about an hour)
 
