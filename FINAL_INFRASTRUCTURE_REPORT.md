@@ -15,7 +15,7 @@ Status key: **Done** = configured and verified. **Configured** = set up, verific
 | Uptime monitoring (UptimeRobot) | Done | 5 monitors, 5-minute checks, email alerts; test alert sent |
 | Bing Webmaster Tools | Done | Site verified, sitemap submitted, 9 URLs submitted |
 | Hosting and cost review | Done | Usage well under Hobby limits. Pro upgrade is a pending approval |
-| AdSense consent message | Pending | Needs a Google sign-in in the browser pane, then you publish the message |
+| AdSense consent message | Configured | Draft prepared for convero.online; you press Publish |
 | Final QA | Done (automated) | 84 of 84 sitemap URLs pass. Real-device checklist below is manual |
 | Account security | Pending | Findings and migration steps below. Nothing was changed |
 
@@ -202,7 +202,9 @@ The two test issues can be resolved in Sentry once you have seen them.
 
 - Ads stay inactive: `NEXT_PUBLIC_ADS` is not set, Auto ads stay off.
 - Third-party script review: GoatCounter and Sentry run no third-party code (Convero's own code sends the requests). The only third-party script is Google's ad script, which loads in the head during review (`NEXT_PUBLIC_ADSENSE_SCRIPT` unset) for site verification and serves no ads while `NEXT_PUBLIC_ADS` is off. File contents never leave the tab, and the e2e privacy test confirms no request carries file data. Limitation: any script on the page, including Google's, can technically read what the page shows, such as file names in the file list and previews. Convero cannot prevent that inside one page; it is covered in the privacy policy wording and listed in section 13.
-- **Pending:** the Google-certified consent message (Privacy and messaging, European regulations message for the EEA, UK and Switzerland). The browser pane is signed out of Google. After you sign in as the AdSense account owner, I prepare the message (Do not consent option shown, Manage options, privacy policy link `https://convero.online/privacy`) and you press Publish. For other regions: the US state regulations message can be added the same way; it is optional while ads are off.
+- **Consent message prepared (draft, not published):** Privacy and messaging, European regulations, message "Convero EEA UK CH consent" for `convero.online`: site name "Convero", privacy policy `https://convero.online/privacy`, logo (the site icon), English. Buttons: Consent, **Do not consent (on for all 32 EEA, UK and Swiss countries)**, Manage options. Close (do not consent) off. "Optimise consent message" off, so every visitor gets the same standard message instead of a revenue-optimised variant. You publish it with the Publish switch on its row; it only shows once the ad script serves ads.
+- Other regions: the US state regulations message is not created yet. It is only needed once ads run for US visitors; create it the same way before switching ads on.
+- AdSense sites: `convero.online` and the old `convero-amber.vercel.app` are both listed, status "Getting ready". AdSense still shows ads.txt for convero.online as "Not found" because it has not re-crawled yet; `https://convero.online/ads.txt` returns 200 with the correct line (`google.com, pub-9779361982539537, DIRECT, f08c47fec0942fa0`). It updates on its own within a few days. The old vercel.app site can be deleted from AdSense once convero.online is approved.
 - After approval: create two display ad units, set `NEXT_PUBLIC_ADSENSE_SLOT_HOME`, `NEXT_PUBLIC_ADSENSE_SLOT_TOOL`, `NEXT_PUBLIC_ADS=1` and `NEXT_PUBLIC_ADSENSE_SCRIPT=auto`, deploy to a preview, run the e2e privacy test and check the consent message from an EU VPN, then promote.
 
 ## 10. Account security
@@ -215,7 +217,7 @@ Nothing was changed. Findings:
 | GitHub `suhailquraishi-dev` | Owner of the repo | Sudo codes went to the employer address | Settings, Emails: add and verify the personal address, set it as primary, remove the employer address; confirm 2FA and save recovery codes offline |
 | Cloudflare | Personal | Holds the domain and DNS | Confirm 2FA is on and recovery codes are saved |
 | Sentry, GoatCounter, UptimeRobot | work.suhailquraishi@gmail.com | New accounts | Turn on 2FA in each |
-| Google (Search Console, AdSense) | Google account | Domain and payouts | Confirm 2-Step Verification and a recovery phone |
+| Google (Search Console, AdSense) | AdSense owner is businesswithsuhail@gmail.com (work.suhailquraishi@gmail.com has no AdSense access) | Domain and payouts | Confirm 2-Step Verification and a recovery phone; optionally add work.suhailquraishi@gmail.com as an AdSense user |
 | Bing Webmaster Tools | Microsoft account | | Confirm 2FA |
 
 Why it matters: if you leave the employer, codes to that address stop and you could lose access to the domain's hosting and code.
@@ -223,7 +225,7 @@ Why it matters: if you leave the employer, codes to that address stop and you co
 ## 11. Remaining manual actions
 
 1. Confirm the UptimeRobot test alert email arrived (check spam), and turn on 2FA in UptimeRobot.
-2. Sign in to Google in the browser pane so the AdSense consent message can be prepared; then press Publish.
+2. AdSense, Privacy and messaging, European regulations: turn on Publish for "Convero EEA UK CH consent".
 3. Send one email each to hello@, support@ and privacy@convero.online from another address and confirm they arrive; check Cloudflare Email Routing, Activity log.
 4. Optional: set up branded sending (section 2.1).
 5. Account security steps in section 10.
