@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageIntro, PageShell } from "@/components/Hero";
-import { ToolDirectory } from "@/components/ToolDirectory";
+import { Roadmap, ToolDirectory } from "@/components/ToolDirectory";
 import { AVAILABLE_TOOLS } from "@/lib/registry";
 
 export const metadata: Metadata = {
@@ -15,6 +15,7 @@ export default function ToolsPage() {
       <PageIntro title="All tools" description={`${AVAILABLE_TOOLS.length} tools that run in your browser. Filter by format, or press Ctrl K to search from anywhere.`} />
       <div className="container-page pb-20">
         <ToolDirectory headingLevel={2} />
+        <Roadmap />
       </div>
     </PageShell>
   );

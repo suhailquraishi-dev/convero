@@ -1,4 +1,4 @@
-import { AUDIO_INPUTS, Category, FORMATS, IMAGE_INPUTS } from "./formats";
+import { AUDIO_INPUTS, CATEGORIES, Category, FORMATS, IMAGE_INPUTS } from "./formats";
 
 export type SettingValue = string | number | boolean;
 export type Settings = Record<string, SettingValue>;
@@ -631,6 +631,40 @@ export const AVAILABLE_TOOLS = TOOLS.filter((t) => t.status === "available");
 export function toolsForCategory(category: Category) {
   return TOOLS.filter((t) => t.category === category);
 }
+
+const MB = 1024 * 1024;
+
+/**
+ * Largest input each engine handles reliably in a browser tab. Audio is low
+ * because decoding expands it roughly tenfold in memory; images are bounded by
+ * canvas memory. These are honest limits, checked before any work starts.
+ */
+export const SIZE_LIMITS: Record<Category, number> = {
+  image: 150 * MB,
+  pdf: 500 * MB,
+  audio: 250 * MB,
+  video: 500 * MB,
+  document: 200 * MB,
+  developer: 100 * MB,
+  archive: 1024 * MB,
+  font: 50 * MB,
+};
+
+/** A plain message if this file is too large for the tool, otherwise null. */
+export function sizeProblem(tool: Tool | undefined, size: number): string | null {
+  if (!tool) return null;
+  // Audio extraction from video files uses the audio engine's limit.
+  const limit = SIZE_LIMITS[tool.category];
+  if (size <= limit) return null;
+  const mb = (n: number) => (n >= 1024 * MB ? `${(n / 1024 / MB).toFixed(1)} GB` : `${Math.round(n / MB)} MB`);
+  return `This file is ${mb(size)}. ${tool.title} works on files up to ${mb(limit)} in a browser tab, so it would likely run out of memory. Try a smaller file.`;
+}
+
+/** Categories with at least one working tool. Only these get pages and navigation. */
+export const LIVE_CATEGORIES = CATEGORIES.filter((c) => AVAILABLE_TOOLS.some((t) => t.category === c.id));
+
+/** Planned tools, for the roadmap only. Never linked as if they work. */
+export const PLANNED_TOOLS = TOOLS.filter((t) => t.status !== "available");
 
 /** Tools that accept a single file of this format, used by the universal converter. */
 export function toolsForInput(format: string | null) {

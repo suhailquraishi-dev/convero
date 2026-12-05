@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { CATEGORIES } from "@/lib/formats";
-import { POPULAR, getTool, toolsForCategory } from "@/lib/registry";
+import { LIVE_CATEGORIES, POPULAR, getTool } from "@/lib/registry";
 import { Logo } from "./Logo";
 
 export function Footer() {
   const popular = POPULAR.slice(0, 6).map((s) => getTool(s)!);
-  const categories = CATEGORIES.filter((c) => toolsForCategory(c.id).some((t) => t.status === "available"));
+  const categories = LIVE_CATEGORIES;
   return (
     <footer className="dark-surface mt-auto bg-ink text-on-dark-2">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">

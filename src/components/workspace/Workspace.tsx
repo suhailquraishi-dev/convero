@@ -23,12 +23,13 @@ import {
 } from "lucide-react";
 import { detectFile } from "@/lib/detect";
 import { FORMATS, IMAGE_INPUTS } from "@/lib/formats";
-import { acceptAttribute, acceptsFormat, defaultSettings, getTool, Settings, Tool, TOOLS, toolsForInput } from "@/lib/registry";
+import { acceptAttribute, acceptsFormat, defaultSettings, getTool, Settings, sizeProblem, Tool, TOOLS, toolsForInput } from "@/lib/registry";
 import { describeError, runTool } from "@/lib/engines";
 import { pushRecent } from "@/lib/recent";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
 import { Button, buttonClass } from "../ui/button";
+import { FileName } from "../ui/FileName";
 import { useToast } from "../ui/toast";
 import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
@@ -165,12 +166,16 @@ export function Workspace({ tool }: { tool?: Tool }) {
         const previewUrl = isImage(det.format) && it.file.size < 40 * 1024 * 1024 ? URL.createObjectURL(it.file) : undefined;
         if (tool) {
           const ok = acceptsFormat(tool, det.format);
+          const big = ok ? sizeProblem(tool, it.file.size) : null;
           update(it.id, {
             format: det.format,
             mismatch: det.mismatch,
             previewUrl,
-            status: ok ? "ready" : "unsupported",
-            error: ok
+            status: ok && !big ? "ready" : "unsupported",
+            tooLarge: !!big,
+            error: big
+              ? big
+              : ok
               ? undefined
               : `${tool.title} accepts ${tool.inputs.map((f) => FORMATS[f]?.label).join(", ")} files. This looks like ${det.format ? FORMATS[det.format]?.label ?? det.format.toUpperCase() : "an unknown type"}.`,
           });
@@ -179,14 +184,18 @@ export function Workspace({ tool }: { tool?: Tool }) {
           const preferred = det.format ? DEFAULT_TARGET[det.format] : undefined;
           const chosen = candidates.find((t) => t.slug === preferred) ?? candidates[0];
           const soon = det.format ? TOOLS.find((t) => t.status === "soon" && t.inputs.includes(det.format!)) : undefined;
+          const big = sizeProblem(chosen, it.file.size);
           update(it.id, {
             format: det.format,
             mismatch: det.mismatch,
             previewUrl,
             toolSlug: chosen?.slug ?? null,
             settings: initialSettings(chosen),
-            status: chosen ? "ready" : "unsupported",
-            error: chosen
+            status: chosen && !big ? "ready" : "unsupported",
+            tooLarge: !!big,
+            error: big
+              ? big
+              : chosen
               ? undefined
               : soon
                 ? `${soon.title} is coming soon. You can still bundle this file into a ZIP.`
@@ -608,7 +617,9 @@ export function Workspace({ tool }: { tool?: Tool }) {
                   const t = getTool(slug);
                   update(it.id, (cur) => {
                     revokeAll(cur.results);
-                    return { toolSlug: slug, settings: initialSettings(t), status: "ready", results: [], note: undefined, error: undefined };
+                    // A different engine has a different size limit (a ZIP can hold what audio cannot decode).
+                    const big = sizeProblem(t, cur.file.size);
+                    return { toolSlug: slug, settings: initialSettings(t), status: big ? "unsupported" : "ready", tooLarge: !!big, results: [], note: undefined, error: big ?? undefined };
                   });
                 }}
                 onSettings={() => setDialogFor(it.id)}
@@ -749,7 +760,7 @@ function StatusBadge({ item }: { item: Item }) {
   const map = {
     validating: { text: "Checking", cls: "bg-sunken text-fg-2", icon: <LoaderCircle size={13} className="animate-spin" /> },
     ready: { text: "Ready", cls: "bg-sunken text-fg-2", icon: null },
-    unsupported: { text: "Not supported", cls: "bg-warn-soft text-warn", icon: <Ban size={13} /> },
+    unsupported: { text: item.tooLarge ? "Too large" : "Not supported", cls: "bg-warn-soft text-warn", icon: <Ban size={13} /> },
     queued: { text: "Queued", cls: "bg-sunken text-fg-2", icon: null },
     converting: { text: item.progress != null ? `${Math.round(item.progress * 100)}%` : "Converting", cls: "bg-brand-subtle text-fg", icon: <LoaderCircle size={13} className="animate-spin text-brand" /> },
     completed: { text: "Done", cls: "bg-success-soft text-success", icon: <CircleCheck size={13} /> },
@@ -757,7 +768,7 @@ function StatusBadge({ item }: { item: Item }) {
     cancelled: { text: "Cancelled", cls: "bg-sunken text-fg-2", icon: <X size={13} /> },
   }[item.status];
   return (
-    <span className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-2 text-meta font-semibold", map.cls)}>
+    <span key={item.status} className={cn("tabular inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-2 text-meta font-semibold", map.cls, item.status === "completed" && "motion-safe:animate-[pop_220ms_cubic-bezier(.34,1.56,.64,1)]")}>
       {map.icon}
       {map.text}
     </span>
@@ -831,8 +842,8 @@ function FileRow({
         )}
         <Thumb url={item.previewUrl} format={item.format} name={item.file.name} />
         <div className="min-w-0 flex-1 basis-40">
-          <p className="truncate text-sm font-semibold" title={item.file.name}>
-            {item.file.name}
+          <p className="text-sm font-semibold">
+            <FileName name={item.file.name} />
           </p>
           <p className="tabular text-meta text-fg-3">
             {fmt?.label ?? "Unknown"} · {formatBytes(item.file.size)}
@@ -977,9 +988,8 @@ function ResultList({
               <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`Select ${r.name}`} className="size-5 shrink-0 accent-[var(--color-brand)]" />
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold" title={r.name}>
-                {r.name.includes("/") && <span className="font-normal text-fg-3">{r.name.slice(0, r.name.lastIndexOf("/") + 1)}</span>}
-                {r.name.slice(r.name.lastIndexOf("/") + 1)}
+              <p className="text-sm font-semibold">
+                <FileName name={r.name.slice(r.name.lastIndexOf("/") + 1)} dim={r.name.includes("/") ? r.name.slice(0, r.name.lastIndexOf("/") + 1) : undefined} />
               </p>
               <p className="tabular text-meta text-fg-3">
                 {FORMATS[r.format]?.label ?? r.format.toUpperCase()} · {single ? `${formatBytes(inputSize)} → ` : ""}

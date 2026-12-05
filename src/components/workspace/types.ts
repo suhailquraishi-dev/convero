@@ -33,6 +33,8 @@ export interface Item {
   note?: string;
   results: ResultFile[];
   previewUrl?: string;
+  /** Over the size limit of the chosen tool's engine. */
+  tooLarge?: boolean;
   /** Page count, for PDFs once read. */
   pages?: number;
 }

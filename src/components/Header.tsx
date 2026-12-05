@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
-import { CATEGORIES } from "@/lib/formats";
-import { AVAILABLE_TOOLS, POPULAR, toolsForCategory } from "@/lib/registry";
+import { AVAILABLE_TOOLS, LIVE_CATEGORIES, POPULAR, toolsForCategory } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
 import { useCommandPalette } from "./CommandPalette";
@@ -18,7 +17,6 @@ const LINKS = [
   { href: "/tools/developer", label: "Developer" },
 ];
 
-const LIVE_CATEGORIES = CATEGORIES.filter((c) => toolsForCategory(c.id).some((t) => t.status === "available"));
 
 export function Header() {
   const pathname = usePathname();
