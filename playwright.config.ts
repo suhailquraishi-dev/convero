@@ -6,6 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * so results reflect Convero's own code and never touch live ads.
  */
 const PORT = Number(process.env.PORT ?? 3100);
+/** Set BASE_URL to test a deployed site instead, e.g. BASE_URL=https://convero-amber.vercel.app. */
+const BASE_URL = process.env.BASE_URL;
 
 export default defineConfig({
   testDir: "tests",
@@ -16,11 +18,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL ?? `http://localhost:${PORT}`,
     trace: "off",
     acceptDownloads: true,
   },
-  webServer: {
+  webServer: BASE_URL ? undefined : {
     command: `npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/robots.txt`,
     reuseExistingServer: !process.env.CI,
