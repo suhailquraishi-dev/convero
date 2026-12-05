@@ -1,11 +1,10 @@
 name: CI
 
-# Runs on every pull request and on pushes to main. Make "CI / checks" and "CI / browsers" required
-# status checks on main (Settings, Branches) so a failing build or test cannot be merged.
+# Runs on every push and pull request. Make "CI / checks" and "CI / browsers" required status
+# checks on main (Settings, Branches) so a failing build or test cannot be merged.
 on:
   pull_request:
   push:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}

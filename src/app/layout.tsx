@@ -4,6 +4,7 @@ import { CommandPaletteProvider } from "@/components/CommandPalette";
 import { ToastProvider } from "@/components/ui/toast";
 import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC, adsenseScriptLoading } from "@/lib/ads";
 import { SITE_URL } from "@/lib/site";
+import { BUILD_ID } from "@/lib/build";
 import "./globals.css";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
@@ -20,7 +21,8 @@ export const metadata: Metadata = {
   // Vercel preview deploys must not compete with production in search results.
   ...(process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production" ? { robots: { index: false, follow: false } } : {}),
   // AdSense site ownership verification. Harmless everywhere, so it is not gated.
-  other: { "google-adsense-account": ADSENSE_CLIENT },
+  // "convero-build": release version and short commit, to see which version a deployment serves.
+  other: { "google-adsense-account": ADSENSE_CLIENT, "convero-build": BUILD_ID },
 };
 
 export const viewport: Viewport = {

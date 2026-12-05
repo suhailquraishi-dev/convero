@@ -1,8 +1,30 @@
 import type { NextConfig } from "next";
+import { execSync } from "node:child_process";
+import pkg from "./package.json";
 import { ALIAS_REDIRECTS } from "./src/lib/routes";
+
+/**
+ * Build identifier: release version plus short commit, e.g. "0.2.0+7b3511c". Vercel provides the
+ * commit at build time; locally it comes from git. Nothing secret is exposed.
+ */
+function shortCommit() {
+  const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
+  if (fromVercel) return fromVercel;
+  try {
+    return execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "unknown";
+  }
+}
+const COMMIT = shortCommit();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_RELEASE_VERSION: pkg.version,
+    NEXT_PUBLIC_RELEASE_COMMIT: COMMIT,
+    NEXT_PUBLIC_RELEASE_ENV: process.env.VERCEL_ENV ?? "local",
+  },
   turbopack: {
     rules: {
       "*.css": {

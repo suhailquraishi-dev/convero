@@ -94,6 +94,15 @@ test.describe("http", () => {
     expect(new URL(attr(html, /<link rel="canonical" href="([^"]+)"/)!).pathname).toBe("/resize-image");
   });
 
+  test("build identifier: /version.json, meta tag and footer agree", async ({ request }) => {
+    const v = await (await request.get("/version.json")).json();
+    expect(v.build).toMatch(/^\d+\.\d+\.\d+\+[0-9a-f]{7}$/);
+    expect(v.build).toBe(`${v.version}+${v.commit}`);
+    const html = await (await request.get("/")).text();
+    expect(html).toContain(`<meta name="convero-build" content="${v.build}"/>`);
+    expect(html).toContain(`v${v.version}`);
+  });
+
   test("security headers are sent", async ({ request }) => {
     const h = (await request.get("/")).headers();
     expect(h["x-content-type-options"]).toBe("nosniff");

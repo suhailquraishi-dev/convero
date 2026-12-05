@@ -3,6 +3,7 @@ import { LIVE_CATEGORIES, POPULAR, getTool } from "@/lib/registry";
 import { LEGAL_PAGES } from "@/lib/site";
 import { adsenseScriptLoading } from "@/lib/ads";
 import { ConsentLink } from "./ConsentLink";
+import { RELEASE } from "@/lib/build";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -28,7 +29,12 @@ export function Footer() {
       </div>
       <div className="border-t border-line-dark">
         <div className="container-page flex flex-wrap items-center justify-between gap-3 py-6 text-meta">
-          <p>© {new Date().getFullYear()} Convero</p>
+          <p>
+            © {new Date().getFullYear()} Convero{" "}
+            <span className="tabular text-on-dark-2/70" title="Release version and build">
+              v{RELEASE.version} ({RELEASE.commit})
+            </span>
+          </p>
           {adsenseScriptLoading() && (
             <ConsentLink className="rounded-sm underline-offset-2 transition-colors duration-[120ms] hover:text-on-dark hover:underline" />
           )}
