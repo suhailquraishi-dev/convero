@@ -280,6 +280,10 @@ body {
 .hz-still .hz-progress,
 .hz-still .hz-gate-on { opacity: 0; }
 
+/* While the converter is in use the illustration steps back; the caption stays legible. */
+.hz > :not(.hz-bar) { transition: opacity 300ms ease; }
+.hz[data-busy] > :not(.hz-bar) { opacity: 0.35; }
+
 .hz[data-paused] * {
   animation-play-state: paused !important;
 }

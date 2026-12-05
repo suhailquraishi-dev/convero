@@ -125,3 +125,13 @@ Reviewed on the rendered homepage (main at efab80b) with Playwright: a full loop
 | P4.11 | CSV and JSON icons used the same code glyph | **Fixed**: table glyph for CSV, braces for JSON; `stacked` variant for merged results |
 
 Not changed: the rest of the site, any tool behaviour, ads or plans.
+
+## Hero v5 audit (5 December 2026)
+
+Findings on the live site before this branch (`docs/media/phase5/before-*`):
+
+- The animation took 38 s per rotation with 52 px icons that showed no content; files vanished behind the disc, so the transformation itself was never visible, and the ring around the mark dominated.
+- The "Choose files" button ended at 577 px on every viewport; on a 1280 by 720 laptop that is near the fold.
+- The privacy section claimed offline use, but every tool failed once the connection dropped, because engines load on demand.
+
+Changes: a two-column hero with the uploader below both columns; a 27.6 s, four-scene animation in which the file visibly changes as it crosses the engine gate; illustrated file objects with real content; an uploader with a defined target, formats disclosure, platform paste shortcut and a "Convert another file" action; engines warm up when a tool page idles or a file is added, so conversions keep working offline, and the offline claim now says exactly when that is true.

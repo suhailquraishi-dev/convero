@@ -100,68 +100,91 @@ Apart from progress indicators, the hero animation is the only thing that moves 
 
 ## Homepage hero
 
-One centred composition on a single axis, in this order:
+Two columns on desktop (from 1024 px), inside the 1200 px page container:
 
-1. Headline, "Your files. Transformed." (34 px mobile, 54 px desktop, 700, tracking -0.035em)
-2. One supporting line: "Convert, compress and edit images, PDFs, audio and data. All in your browser." (15 to 16 px)
-3. The conversion animation (600 by 152 px desktop, full width by 116 px mobile)
-4. The drop zone, which is the primary action (max 840 px)
-5. One trust line: Files stay on your device · No sign-up · N tools
-6. Popular conversion shortcuts as small pills
+| Area | Content |
+| --- | --- |
+| Left | Label "{N} tools. One workspace." (N comes from the registry), H1 "Any file. The right format.", one line of copy |
+| Right | The conversion animation, 300 px tall |
+| Below both, full width | The uploader (176 px target inside a 8 to 10 px surface), then the trust row |
 
-The headline promises transformation, not universal compatibility; the supporting line names the families that work. A visually hidden paragraph states the tool count and that nothing is uploaded, for screen readers and search.
+Type: H1 40 px mobile, 52 px tablet, 68 px desktop, weight 600, tracking -0.04em, line height 1.04; on desktop it breaks after "Any file." Copy 17 px mobile, 18 px from tablet. No gradients, no cycling words.
 
-When files are added, the animation folds away (300 ms height and opacity) and pauses, so the workspace sits under the headline and nothing moves during work. Clearing the files brings it back.
+Trust row: "No uploads · No sign-up · Processed on your device". All three were verified by watching network requests during conversions (no POST, no request bodies).
+
+Mobile order: navigation, label, headline, copy, uploader, trust row, compact animation (196 px), then Popular tools.
+
+At 1280 by 720 the "Choose files" button ends at 548 px, so the uploader is usable without scrolling on a laptop. Two compositions were compared (`docs/media/phase5/cmp-1280.png`): P1, uploader full width under both columns (chosen), and P2, uploader inside the left column. P2 squeezed the uploader into 360 px of width, which wraps its heading and would cramp the file list once files are added.
+
+When files are added the hero does not move: the animation pauses and the illustration dims to 35 % (the caption stays legible), and the workspace grows in place.
 
 ## Hero conversion animation
 
-`src/components/hero/HeroConversionAnimation.tsx`, driven by `src/components/hero/scenes.ts`. Direction A ("universal transformation") was chosen over B (files morphing in place) and C (a continuous one-at-a-time stream); see `docs/media/phase4/exploration-*.png`. B could not show operations that change the number of files and left the mark idle; C rarely showed a complete picture and read as a loading indicator when paused.
+`src/components/hero/HeroConversionAnimation.tsx`, scenes in `src/components/hero/scenes.ts`, illustrated files in `src/components/hero/FileObject.tsx`, keyframes (`hz-*`) in `globals.css`.
 
-### Storyboard (one scenario, about 9.6 s)
+The idea: a file passes through a gate at the Convero engine. Left of the gate you see the original, right of it the result, so the change happens in front of you rather than behind a cover. Technically the input and output copies travel the same path inside two clip regions (0 to 50 % and 50 to 100 % of the width); the gate line is the seam.
 
-| Time | Stage |
-| --- | --- |
-| 0 to 1.2 s | Inputs slide in from the left, 140 ms apart, while the previous result clears to the right |
-| to 2.7 s | Hold: the incoming files are readable (about 1.7 s) |
-| 2.7 s | Files travel to the mark one by one: 1.25 s each, 330 ms apart, on curves (X and Y are eased separately) |
-| 3.95 s | Each file passes behind the white disc (masking); the ring starts to draw and the symbol gives one 0.9 press |
-| +250 ms | Its output emerges from the mark and settles on the right (850 ms), on the same row as its input |
-| to 9.3 s | Hold the finished result (about 3.6 s). Inputs stay as grey ghosts, so the still frame shows which file became which |
-| 9.3 s | The result drifts out and fades (900 ms) while the next scenario's files arrive |
+### Scenes (all real, available tools; `validScenes()` drops any that is not)
 
-Scenarios rotate: Convert (PNG to JPG, MP3 to WAV, CSV to JSON), Compress (example sizes, labelled as an example), Merge (three PDFs into one), Bundle (three files into a ZIP). A full rotation takes about 38 s. Two more (PDF pages to JPG, ZIP extraction) are defined in `EXTRA_SCENES`.
+| Scene | Tool | Before the gate | Result |
+| --- | --- | --- | --- |
+| PNG to WebP | png-to-webp | Image file with its thumbnail | Same thumbnail, WEBP band |
+| Merge PDF | merge-pdf | Two fanned documents align into a stack | One stacked PDF |
+| Trim audio | trim-audio | A selection appears on the waveform, the rest dims | Shorter waveform, WAV (trim-audio outputs WAV) |
+| CSV to JSON | csv-to-json | Table with a header row | `[{ key: value }]` structure |
+
+No sizes or percentages are shown, so nothing is invented.
+
+### Timing (one scene; T = travel start: 1.3 s, merge 1.8 s, trim 2.0 s)
+
+| Phase | Time | Duration | Easing |
+| --- | --- | --- | --- |
+| Appear | 0 | 500 ms | cubic-bezier(0.22, 1, 0.36, 1) |
+| Recognition hold (merge align at 1.1 s, 600 ms; trim selection at 0.9 s, cut dims at 1.4 s) | 0.5 s to T | 0.8 to 1.5 s | same |
+| Move to the engine | T | 1000 ms | cubic-bezier(0.45, 0, 0.55, 1) |
+| Transform: crossing the gate | T + 1.0 s | 1200 ms | linear, so the seam moves evenly |
+| Output settles | T + 2.2 s | 600 ms | cubic-bezier(0.22, 1, 0.36, 1) |
+| Check badge | T + 2.9 s | 450 ms | cubic-bezier(0.22, 1, 0.36, 1) |
+| Completed hold | to end minus 400 ms | 2.1 s | |
+| Transition (fade while the next file appears) | | 400 ms | ease |
+
+Scenes last 6.6 s (convert, restructure), 7.1 s (merge) and 7.3 s (trim): 27.6 s per loop.
+
+Engine: the official mark on a white 52 to 68 px tile. While a file approaches and crosses, the tile gets a thin red outline, the gate line turns red and a 3 px bar inside the tile fills; the mark eases to 0.9 scale and back once. Files pass in front of the tile. No spin, bounce, particles or glow.
 
 ### Rules
 
-- **Only real tools.** `validScenes()` checks every input and output against the registry; a scenario whose tool is not available is dropped. HEIC and MP3 output never appear.
-- **The official symbol**, never redrawn or spun. Its only motion is one short press per scenario; the ring around it is the progress of the scenario and stays drawn while the result holds.
-- **Lanes** are dotted grey; a thin red line draws along each lane as its file travels. No glow, no particles, no pulsing.
-- **One clock.** Every element's delay is computed from the scenario start, and scenario changes come from CSS clocks (`hx-next`, `hx-life`), so pausing freezes the whole story at once.
-- **No layout shift.** Fixed height; positions use container query units, so the server HTML is already laid out. Measured CLS over 7 s: 0.000006.
-- **Pauses** off screen, in hidden tabs, while the converter has files, and with the Pause button. Reduced motion shows the complete Convert scenario as a still frame (`docs/media/phase4/reduced-motion-frame.png`).
+- **One clock.** The progress segment under the caption is the scene clock: when its animation ends, the next scene mounts. Every other element gets its delay from the scene start, so nothing drifts and pausing the CSS (`data-paused`) freezes the whole story.
+- **No restarts on re-render**: scenes are keyed, and state changes only on the clock.
+- **No layout shift**: fixed height (196 / 248 / 300 px), positions in container query units. Measured CLS over 7 s: 0.0006.
+- **Pauses** off screen, in hidden tabs, while the converter has files, and with the Pause button.
+- **Reduced motion**: one complete still frame (PNG on the left, WebP with its check on the right), no pause button. `docs/media/phase5/state-reduced-1440.png`.
 - **Hidden from assistive technology**; the page says the same in text.
-- **Mobile** is its own composition: 40 px files (52 px from 440 px of width), a shorter caption ("Images, audio and data"), same story.
 
-## Drop zone
+## Uploader
 
-A single white surface with a 1.5 px dashed border: no nested boxes. 208 to 220 px tall.
+A white surface (1 px border, soft shadow, 8 to 10 px padding) around a defined drop target (1.5 px dashed, 10 px radius). Horizontal from 768 px: icon tile, text, then the action; stacked and centred on mobile.
 
 | Element | Spec |
 | --- | --- |
-| Icon | 40 px circle, red arrow on Convero Red subtle |
+| Icon | 56 px tile, white, red arrow |
 | Heading | "Drop your files here", 21 px, 600 |
-| Button | "Choose files", 50 px high, 16 px text, 10 px radius, primary red |
-| Hint | "or paste from your clipboard" in 14 px, then the accepted formats in a lighter tone |
+| Support | "Images, PDFs, audio and more." and a "Supported formats" disclosure, built from the inputs of the live tools, grouped by category. Tool pages show their own formats and size limit instead |
+| Button | "Choose files", 52 px high, upload icon, primary red |
+| Paste hint | "Or paste files from your clipboard" with the platform shortcut (Cmd V or Ctrl + V). Hidden on touch screens |
 
 | State | Treatment |
 | --- | --- |
-| Default | Dashed `line-strong` border, faint shadow |
-| Hover | Border darkens; no scaling |
-| Files held over the page | Red dashed border, red-tinted surface, 4 px soft red ring, "Release to add files", the arrow lifts twice |
-| Files that cannot be used here (tool pages, judged from the MIME types the browser exposes) | Amber surface, block icon, "These files can't be used here" and what the tool takes. Unknown types count as valid; the real check runs on drop |
-| Files added | The workspace replaces the zone in place; on the homepage the animation folds away |
+| Default | Dashed `line-strong` border on a faint grey target |
+| Hover | Border and fill darken slightly; no scaling |
+| Files held over it | Red dashed border, red-tinted target, 4 px soft ring, "Release to add your files", the arrow lifts twice; the button hides without moving anything |
+| Files a tool page cannot take | Amber target, block icon, "These files can't be used here" and what the tool takes |
+| File added / several files | The file list replaces the target in place |
+| Processing | Real per-file progress from the engines; nothing simulated |
+| Completed | Results with real sizes; the header action becomes "Convert another file" |
+| Error | Only the failing file shows its error; the others keep their results |
 
-Trust and privacy sit under the zone, not inside it.
+Trust and privacy sit under the uploader, not inside it.
 
 ## Brand assets
 

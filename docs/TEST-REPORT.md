@@ -133,3 +133,38 @@ Run on the dev server with Playwright and Chromium only. No Safari, Firefox or r
 Recordings: `docs/media/phase4/hero-animation-two-loops.mp4` (two full rotations), `hero-fold-1440.mp4`, `hero-fold-390.mp4`.
 
 Not tested: frame rate on low-end phones, Safari's support for the individual `translate`, `rotate` and `scale` properties inside keyframes (supported since Safari 14.1, but not checked here), and touch devices.
+
+## Hero v5: two-column hero, gate animation, uploader (5 December 2026, branch `claude/hero-v5`)
+
+Playwright and Chromium only. Performance and network checks against `next start` (production build); the rest against `next dev`.
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `next build` | Pass |
+| Overflow on 14 pages at 320, 375, 390, 430, 768, 1024, 1280, 1440, 1920 px | None |
+| axe on 14 pages and on menu, palette, queue, picker and results states | 0 violations (the dimmed caption failed contrast at first; now only the illustration dims) |
+| Conversion regression: both suites (image, PDF merge and split, images to PDF, compress, trim audio, resize, CSV and JSON), assist, editor, Continue, Too large | Pass, no page errors |
+| Drag and drop with real file bytes (PNG and PDF) on the homepage | "Release to add your files" while dragging; both files added; animation paused and dimmed |
+| Network during png-to-webp, merge-pdf, trim-audio, csv-to-json, pdf-to-jpg, create-zip, extract-zip | Only GETs for the site's own scripts, the PDF worker, `blob:` URLs and page prefetches. No POST, no request bodies |
+| The same seven tools with the connection cut after the page loaded | All seven complete (before this branch, all seven failed: engines are loaded on demand) |
+| Homepage offline: add a PNG and a PDF online, cut the connection, convert | Both complete |
+| Layout shift over 7 s | 0.0006 |
+| Pause button, off screen, files in the workspace, reduced motion | Paused in each case; reduced motion shows one complete still frame and no pause button |
+| Animation size | 288 by 196 at 320 px, 720 by 248 at 768 px, 471 by 300 at 1024 px, 561 by 300 at 1440 px |
+| "Choose files" bottom edge | 548 px at 1440 by 900 and 1280 by 720 (was 577 px), 571 px at 390 by 844 |
+
+Performance, homepage, production build, 4x CPU slowdown, median of 5 runs:
+
+| Metric | Before (main) | After |
+| --- | --- | --- |
+| LCP | 204 ms | 180 ms |
+| CLS | 0.000006 | 0.0006 |
+| Total blocking time | 107 ms | 106 ms |
+| INP (click on the uploader) | 112 ms | 112 ms |
+| JavaScript transferred | 198 KB | 200 KB |
+
+These are local lab numbers, not field data. Raw runs: `docs/media/phase5/perf-*.json`.
+
+Media in `docs/media/phase5/`: `before-*` (live site and its animation), `after-sequence.mp4` (one full 30 s loop), `after-desktop.mp4`, `after-mobile.mp4`, `sequence-frames.png` (a frame every 0.7 s), `state-*` (uploader states at 1440 and 390 px), `P1-*`, `P2-*` and `cmp-1280.png` (the two compositions).
+
+Not tested: Safari and Firefox, real phones and touch input (the paste hint is hidden by a `pointer: coarse` media query, not checked on a device), frame rate on low-end hardware, and clipboard paste of files copied in a file manager (browser support varies; pasted images work in Chromium).

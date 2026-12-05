@@ -1737,7 +1737,7 @@ function usePasteKey() {
 /** Formats the site can read, grouped by category, from the tools that are live. */
 function supportedFormats() {
   const seen = new Set<string>();
-  AVAILABLE_TOOLS.forEach((t) => t.inputs.forEach((f) => FORMATS[f] && seen.add(f)));
+  AVAILABLE_TOOLS.forEach((t) => t.inputs.forEach((f) => f !== "any" && FORMATS[f] && seen.add(f)));
   const groups = new Map<string, string[]>();
   Object.values(FORMATS).forEach((f) => {
     if (!seen.has(f.id)) return;

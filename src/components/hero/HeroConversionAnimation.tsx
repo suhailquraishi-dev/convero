@@ -140,11 +140,12 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
   const retire = (m: Mounted) => setMounted((all) => all.filter((x) => x.key !== m.key));
 
   return (
-    <div className={cn("relative w-full transition-opacity duration-300", busy && "opacity-40", className)}>
+    <div className={cn("relative w-full", className)}>
       <div
         ref={ref}
         aria-hidden="true"
         data-paused={!running || undefined}
+        data-busy={busy || undefined}
         className="hz relative h-[196px] w-full select-none [--bar:52px] [container-type:size] sm:h-[248px] lg:h-[300px]"
       >
         {/* Travel line from input to output, behind everything. */}
@@ -181,7 +182,7 @@ export function HeroConversionAnimation({ scenes = HERO_SCENES, className }: { s
         })}
 
         {/* Caption and the scene clock. */}
-        <div className="absolute inset-x-0 bottom-0 flex h-[var(--bar)] flex-col items-center justify-end gap-2.5 pb-1">
+        <div className="hz-bar absolute inset-x-0 bottom-0 flex h-[var(--bar)] flex-col items-center justify-end gap-2.5 pb-1">
           <p key={current.key} className={cn("text-sm text-fg-2", !reduced && "hz-caption")}>
             <span className="font-semibold text-fg">{scene.title}</span>
             <span className="text-fg-3"> · </span>
