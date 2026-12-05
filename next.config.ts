@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_RELEASE_VERSION: pkg.version,
     NEXT_PUBLIC_RELEASE_COMMIT: COMMIT,
     NEXT_PUBLIC_RELEASE_ENV: process.env.VERCEL_ENV ?? "local",
+    // When this build ran (UTC). Server-only: read by /api/version.
+    RELEASE_BUILT_AT: new Date().toISOString(),
   },
   turbopack: {
     rules: {

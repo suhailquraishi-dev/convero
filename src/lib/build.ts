@@ -5,5 +5,8 @@ export const RELEASE = {
   environment: process.env.NEXT_PUBLIC_RELEASE_ENV ?? "local",
 };
 
+/** ISO time the build ran, set in next.config.ts. */
+export const BUILT_AT = process.env.RELEASE_BUILT_AT ?? "unknown";
+
 /** "0.2.0+7b3511c" */
 export const BUILD_ID = `${RELEASE.version}+${RELEASE.commit}`;

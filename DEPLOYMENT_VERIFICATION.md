@@ -2,38 +2,58 @@
 
 Checked on 5 December 2026.
 
-## Why production shows the old version
+## Is the latest work deployed?
 
-Production (https://convero-amber.vercel.app) serves `main` at **5fe3288**. None of the later work has been merged into `main`:
-- the search-first UX
-- launch readiness
-- the build identifier
+**No.** Production serves an older commit of `main`. Every new route returns 404 there.
 
-All of it is on the branch `final-launch-readiness`, which is 9 commits ahead of `main`.
+| Where | Commit | How it was established |
+|---|---|---|
+| Local working copy | Same as the branch head (see the end of this report) | `git rev-parse HEAD` |
+| GitHub, `final-launch-readiness` | Same as local | `git rev-parse origin/final-launch-readiness` after `git fetch` |
+| GitHub, `main` | **5fe3288** | `git rev-parse origin/main` |
+| Vercel production (https://convero-amber.vercel.app) | **5fe3288** | See the inference below |
+| Vercel preview of the branch | Branch head | Vercel commit status "Deployment has completed" on the branch head |
 
-Production checks:
+**How the production commit was inferred.** The Vercel API isn't reachable from this environment, so the production commit was not read from Vercel directly. It was inferred from three facts:
+- Vercel's last production deployment status is on `main` at 5fe3288.
+- Production sends no `convero-build` tag. That tag was added after 5fe3288.
+- Every route added after 5fe3288 returns 404 on production.
 
-| Check | Result |
+Once this branch is merged, `/api/version` on production shows the deployed commit directly.
+
+**Other production checks:**
+- Production sitemap: 64 URLs. The branch has 84.
+- Security headers: not sent on production.
+- Existing pages: all valid (status 200, one H1, unique title, self-referencing canonical, valid JSON-LD), with no broken links.
+- robots.txt, ads.txt and the AdSense verification meta: correct.
+
+## `/api/version`
+
+A public endpoint for checking what a deployment serves. It contains only these fields:
+
+```json
+{"version":"0.2.0","commit":"abc1234","builtAt":"2026-12-05T18:41:37.007Z","availableTools":52,"presetLandingPages":8}
+```
+
+| Field | Source |
 |---|---|
-| `/version.json` | 404 |
-| `/png-to-jpeg` (alias) | 404 |
-| `/compress-image-to-100kb`, `/png-converter`, `/convert-to-png` | 404 |
-| Sitemap | 64 URLs. The branch has 84 |
-| Security headers (`nosniff`, CSP `frame-ancestors`) | Not sent |
-| Every page in the production sitemap: status 200, one H1, unique title, self-referencing canonical, valid JSON-LD | PASS |
-| Broken internal links | None |
-| robots.txt, ads.txt, AdSense verification meta | Correct |
+| `version` | `package.json` |
+| `commit` | `VERCEL_GIT_COMMIT_SHA` on Vercel, otherwise `git rev-parse` |
+| `builtAt` | When `next build` ran (UTC) |
+| `availableTools` | Count of available tools in the registry |
+| `presetLandingPages` | Count of size and dimension presets |
 
-## Git state
+**Caching.** The endpoint is rendered on every request (`dynamic = "force-dynamic"`). It sends `Cache-Control`, `CDN-Cache-Control` and `Vercel-CDN-Cache-Control: no-store, max-age=0`, so neither browsers nor Vercel's CDN store it.
 
-| Item | Value |
-|---|---|
-| Working branch | `final-launch-readiness`, pushed, no uncommitted changes |
-| Production branch | `main` at 5fe3288 |
-| Other remote branches | Already merged into `main` |
-| Pull requests | None open |
+**Testing.** It is covered by a test in `site.spec.ts`. That test checks:
+- the exact set of fields
+- the `no-store` header
+- the two counts against the source data
+- that it agrees with `/version.json`
 
-The branch contains all the search-first work (`claude/seo-intent`, 1d140e0).
+**Not secret.** It holds nothing secret: no environment variables, no hostnames, no full SHA.
+
+`/version.json` stays as it is. It is the static, cacheable identifier that the footer and the meta tag agree with.
 
 ## Feature by feature
 
@@ -69,16 +89,84 @@ What the columns mean:
 | Brand SVG wordmarks redrawn in Manrope 700 | Not implemented | No | No | n/a | Still to do |
 | Own domain, contact email, legal identity | Not implemented (needs the owner) | No | No | n/a | See `OWNER_SETUP.md` |
 
+## Every new route
+
+There are 47 new routes:
+- 20 new pages
+- 25 aliases
+- 2 build endpoints
+
+That is every URL in the branch sitemap that is missing from the production sitemap, plus the redirects and the endpoints.
+
+The status codes below were requested with no redirect-following:
+- **Local:** a local production build (`next start`).
+- **Production:** https://convero-amber.vercel.app.
+
+All 47 match the expected status locally. All 47 return 404 on production.
+
+What each route does is verified in a real browser by `tests/e2e/routes.spec.ts` and `site.spec.ts`.
+
+| Route | Type | Expected | Local | Production | Expected functionality |
+|---|---|---|---|---|---|
+| `/compress-image-to-20kb` | Preset | 200 | 200 | 404 | Compresses an image to 20 KB or less; says "Over target" if that cannot be reached |
+| `/compress-image-to-50kb` | Preset | 200 | 200 | 404 | Compresses an image to 50 KB or less; says "Over target" if that cannot be reached |
+| `/compress-image-to-100kb` | Preset | 200 | 200 | 404 | Compresses an image to 100 KB or less; says "Over target" if that cannot be reached |
+| `/compress-image-to-200kb` | Preset | 200 | 200 | 404 | Compresses an image to 200 KB or less; says "Over target" if that cannot be reached |
+| `/compress-image-to-500kb` | Preset | 200 | 200 | 404 | Compresses an image to 500 KB or less; says "Over target" if that cannot be reached |
+| `/compress-image-to-1mb` | Preset | 200 | 200 | 404 | Compresses an image to 1 MB or less; says "Over target" if that cannot be reached |
+| `/resize-image-to-1920x1080` | Preset | 200 | 200 | 404 | Resizes an image to exactly 1920 × 1080 px |
+| `/resize-image-to-1080x1080` | Preset | 200 | 200 | 404 | Resizes an image to exactly 1080 × 1080 px |
+| `/png-converter` | Format hub | 200 | 200 | 404 | Links every PNG tool; a dropped PNG file is converted by a suitable tool |
+| `/jpg-converter` | Format hub | 200 | 200 | 404 | Links every JPG tool; a dropped JPG file is converted by a suitable tool |
+| `/webp-converter` | Format hub | 200 | 200 | 404 | Links every WEBP tool; a dropped WEBP file is converted by a suitable tool |
+| `/svg-converter` | Format hub | 200 | 200 | 404 | Links every SVG tool; a dropped SVG file is converted by a suitable tool |
+| `/gif-converter` | Format hub | 200 | 200 | 404 | Links every GIF tool; a dropped GIF file is converted by a suitable tool |
+| `/pdf-converter` | Format hub | 200 | 200 | 404 | Links every PDF tool; a dropped PDF file is converted by a suitable tool |
+| `/wav-converter` | Format hub | 200 | 200 | 404 | Links every WAV tool; a dropped WAV file is converted by a suitable tool |
+| `/json-converter` | Format hub | 200 | 200 | 404 | Links every JSON tool; a dropped JSON file is converted by a suitable tool |
+| `/convert-to-png` | Convert to | 200 | 200 | 404 | Converts any supported file to PNG |
+| `/convert-to-jpg` | Convert to | 200 | 200 | 404 | Converts any supported file to JPG |
+| `/convert-to-webp` | Convert to | 200 | 200 | 404 | Converts any supported file to WEBP |
+| `/convert-to-wav` | Convert to | 200 | 200 | 404 | Converts any supported file to WAV |
+| `/png-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /png-to-jpg |
+| `/jpeg-to-png` | Alias | 308 | 308 | 404 | Permanent redirect to /jpg-to-png |
+| `/jpeg-to-webp` | Alias | 308 | 308 | 404 | Permanent redirect to /jpg-to-webp |
+| `/webp-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /webp-to-jpg |
+| `/svg-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /svg-to-jpg |
+| `/gif-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /gif-to-jpg |
+| `/bmp-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /bmp-to-jpg |
+| `/avif-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /avif-to-jpg |
+| `/convert-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /convert-to-jpg |
+| `/pdf-to-jpeg` | Alias | 308 | 308 | 404 | Permanent redirect to /pdf-to-jpg |
+| `/jpeg-converter` | Alias | 308 | 308 | 404 | Permanent redirect to /jpg-converter |
+| `/pdf-to-txt` | Alias | 308 | 308 | 404 | Permanent redirect to /pdf-to-text |
+| `/combine-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /merge-pdf |
+| `/join-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /merge-pdf |
+| `/jpg-to-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /images-to-pdf |
+| `/jpeg-to-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /images-to-pdf |
+| `/png-to-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /images-to-pdf |
+| `/image-to-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /images-to-pdf |
+| `/photo-to-pdf` | Alias | 308 | 308 | 404 | Permanent redirect to /images-to-pdf |
+| `/image-compressor` | Alias | 308 | 308 | 404 | Permanent redirect to /compress-image |
+| `/image-resizer` | Alias | 308 | 308 | 404 | Permanent redirect to /resize-image |
+| `/json-beautifier` | Alias | 308 | 308 | 404 | Permanent redirect to /json-formatter |
+| `/unzip` | Alias | 308 | 308 | 404 | Permanent redirect to /extract-zip |
+| `/cut-audio` | Alias | 308 | 308 | 404 | Permanent redirect to /trim-audio |
+| `/remove-exif` | Alias | 308 | 308 | 404 | Permanent redirect to /remove-image-metadata |
+| `/version.json` | Build | 200 | 200 | 404 | Static build identifier: version + commit + environment |
+| `/api/version` | Build | 200 | 200 | 404 | Version, short commit, build time, tool count, preset count; never cached |
+
 ## Test runs
 
 ### Local
 
-Run on a local production build:
-- **Full suite:** 279 passed, 0 failed, 18 skipped.
-  - 16 of the skips are HTTP checks that run once, in Chromium.
-  - The other two: Ogg in WebKit, and offline in WebKit.
-- **Routes suite** on 5 browser projects: 93 passed.
-- **Lint and typecheck:** pass.
+Run on 5 December 2026 against a local production build of this branch, using `npx playwright test`:
+- **Result:** 340 passed, 0 failed, 20 skipped, out of 360 tests.
+- **Projects:** unit, Chromium, Firefox, WebKit, mobile Chromium and mobile WebKit.
+- **Skips:**
+  - 18 are HTTP checks that run once, in Chromium.
+  - The other two are Ogg in WebKit (Safari has no Ogg decoder) and offline mode in WebKit (a limit of the emulator).
+- **`npm run lint`, `npm run typecheck` and `npm run build`:** pass.
 
 ### Against production
 

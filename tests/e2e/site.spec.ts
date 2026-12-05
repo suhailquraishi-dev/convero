@@ -5,6 +5,8 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PRESETS } from "../../src/lib/landing";
+import { AVAILABLE_TOOLS } from "../../src/lib/registry";
 import { ALIAS_REDIRECTS } from "../../src/lib/routes";
 import { guard } from "./helpers";
 
@@ -101,6 +103,22 @@ test.describe("http", () => {
     const html = await (await request.get("/")).text();
     expect(html).toContain(`<meta name="convero-build" content="${v.build}"/>`);
     expect(html).toContain(`v${v.version}`);
+  });
+
+  test("/api/version: only the release fields, never cached", async ({ request }) => {
+    const res = await request.get("/api/version");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["cache-control"]).toContain("no-store");
+    const v = await res.json();
+    expect(Object.keys(v).sort()).toEqual(["availableTools", "builtAt", "commit", "presetLandingPages", "version"]);
+    expect(v.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(v.commit).toMatch(/^[0-9a-f]{7}$/);
+    expect(Number.isNaN(Date.parse(v.builtAt))).toBe(false);
+    expect(v.availableTools).toBe(AVAILABLE_TOOLS.length);
+    expect(v.presetLandingPages).toBe(PRESETS.length);
+    // Matches the static build identifier from the same build.
+    const s = await (await request.get("/version.json")).json();
+    expect(`${v.version}+${v.commit}`).toBe(s.build);
   });
 
   test("security headers are sent", async ({ request }) => {
