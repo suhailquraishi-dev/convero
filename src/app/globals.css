@@ -250,6 +250,10 @@ body {
   top: calc(var(--mid) - 1px);
   height: 2px;
   background: repeating-linear-gradient(90deg, var(--hz-dash, #d4d4d8) 0 6px, transparent 6px 12px);
+  /* The path runs behind the engine: hide it where the round tile sits, in every layer. */
+  --hz-gap-a: calc(50cqw - var(--xin) - var(--eng) / 2);
+  --hz-gap-b: calc(50cqw - var(--xin) + var(--eng) / 2);
+  mask-image: linear-gradient(90deg, #000 var(--hz-gap-a), transparent var(--hz-gap-a) var(--hz-gap-b), #000 var(--hz-gap-b));
 }
 .hz-path-on {
   --hz-dash: rgb(230 0 35 / 0.55);

@@ -222,6 +222,9 @@ function Zip({ c }: { c: string }) {
   );
 }
 
+/** The sheet without the folded corner: contents are clipped to it so they never run under the fold. */
+const CONTENT_CLIP = "M1.5 1.5H64.5V20.5a10 10 0 0 0 10 10H94.5V118.5H1.5Z";
+
 export function FileObject({
   format,
   content,
@@ -242,6 +245,7 @@ export function FileObject({
     content ?? (format === "csv" ? "csv" : format === "json" ? "json" : format === "zip" ? "zip" : info?.category === "image" ? "image" : info?.category === "audio" ? "audio" : "pdf");
   const text = (label ?? info?.label ?? format).toUpperCase();
   const pill = 16 + text.length * 7.6;
+  const clip = useId().replace(/:/g, "");
   return (
     <svg viewBox="-8 -8 112 136" className={cn("overflow-visible", className)} aria-hidden="true">
       {stacked && (
@@ -251,7 +255,10 @@ export function FileObject({
         </>
       )}
       <path d={BODY} fill="#fff" stroke={GREY} strokeWidth={1} />
-      <path d={FOLD} fill={color} fillOpacity={0.12} stroke={GREY} strokeLinejoin="round" />
+      <clipPath id={`sheet${clip}`}>
+        <path d={CONTENT_CLIP} />
+      </clipPath>
+      <g clipPath={`url(#sheet${clip})`}>
       {kind === "image" && <Picture c={color} mode="plain" />}
       {kind === "image-alpha" && <Picture c={color} mode="alpha" />}
       {kind === "image-filled" && <Picture c={color} mode="filled" />}
@@ -264,6 +271,8 @@ export function FileObject({
       {kind === "csv" && <Table c={color} />}
       {kind === "json" && <Json c={color} />}
       {kind === "zip" && <Zip c={color} />}
+      </g>
+      <path d={FOLD} fill={color} fillOpacity={0.12} stroke={GREY} strokeLinejoin="round" />
       <rect x="11" y="94" width={pill} height="16" rx="8" fill={color} />
       <text x={11 + pill / 2} y="105.4" textAnchor="middle" fill="#fff" fontSize="10.5" fontWeight={700} letterSpacing="0.06em" fontFamily="var(--font-manrope), system-ui, sans-serif">
         {text}

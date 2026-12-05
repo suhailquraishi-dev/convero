@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
-import { AVAILABLE_TOOLS, LIVE_CATEGORIES, POPULAR, toolsForCategory } from "@/lib/registry";
+import { AVAILABLE_TOOLS, LIVE_CATEGORIES, toolsForCategory, type Tool } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
 import { useCommandPalette } from "./CommandPalette";
@@ -17,6 +17,27 @@ const LINKS = [
   { href: "/tools/developer", label: "Developer" },
 ];
 
+
+const available = (pred: (t: Tool) => boolean) => AVAILABLE_TOOLS.filter(pred);
+const bySlug = (slugs: string[]) => slugs.map((s) => AVAILABLE_TOOLS.find((t) => t.slug === s)).filter((t): t is Tool => !!t);
+
+/** Image format pairs shown in the menu; the rest are one click away on the Image page. */
+const IMAGE_CONVERT_PICKS = ["convert-to-png", "convert-to-jpg", "convert-to-webp", "png-to-jpg", "jpg-to-png", "webp-to-png", "webp-to-jpg", "svg-to-png", "avif-to-jpg"];
+
+/** The Tools menu: every tool, grouped so the right one is a single click from any page. */
+const MENU_GROUPS: { title: string; href: string; format: string; tools: Tool[]; more?: { label: string; href: string } }[] = [
+  { title: "Edit images", href: "/tools/image", format: "png", tools: available((t) => t.category === "image" && t.kind === "edit") },
+  {
+    title: "Convert images",
+    href: "/tools/image",
+    format: "jpg",
+    tools: bySlug(IMAGE_CONVERT_PICKS),
+    more: { label: `All ${available((t) => t.category === "image" && t.kind === "convert").length} converters`, href: "/tools/image" },
+  },
+  { title: "PDF", href: "/tools/pdf", format: "pdf", tools: available((t) => t.category === "pdf") },
+  { title: "Audio", href: "/tools/audio", format: "mp3", tools: available((t) => t.category === "audio") },
+  { title: "Data and archives", href: "/tools/developer", format: "json", tools: available((t) => t.category === "developer" || t.category === "archive") },
+];
 
 export function Header() {
   const pathname = usePathname();
@@ -74,45 +95,50 @@ export function Header() {
               Tools <ChevronDown size={16} className={cn("transition-transform duration-150", menu && "rotate-180")} aria-hidden="true" />
             </button>
             {menu && (
-              <div id="tools-menu" className="absolute left-0 top-[calc(100%+1px)] w-[760px] rounded-b-xl rounded-t-none border border-line bg-surface p-2 shadow-pop animate-pop-in">
-                <div className="grid grid-cols-3 gap-1">
-                  {LIVE_CATEGORIES.map((c) => {
-                    const count = toolsForCategory(c.id).filter((t) => t.status === "available").length;
-                    return (
+              <div
+                id="tools-menu"
+                className="fixed inset-x-0 top-[65px] mx-auto w-[min(1060px,calc(100vw-2rem))] rounded-b-xl rounded-t-none border border-line bg-surface p-5 shadow-pop animate-pop-in"
+              >
+                <div className="grid grid-cols-5 gap-6">
+                  {MENU_GROUPS.map((g) => (
+                    <div key={g.title}>
                       <Link
-                        key={c.id}
-                        href={`/tools/${c.id}`}
+                        href={g.href}
                         onClick={() => setMenu(false)}
-                        className="flex items-start gap-3 rounded-lg p-3 transition-colors duration-[120ms] hover:bg-sunken"
+                        className="flex items-center gap-2 text-sm font-semibold text-fg hover:text-brand"
                       >
-                        <FileIcon format={CATEGORY_FORMAT[c.id]} size={32} />
-                        <span>
-                          <span className="block text-sm font-semibold text-fg">
-                            {c.label} <span className="tabular font-normal text-fg-3">{count}</span>
-                          </span>
-                          <span className="mt-0.5 block text-meta text-fg-2">{c.blurb}</span>
-                        </span>
+                        <FileIcon format={g.format} size={24} />
+                        {g.title}
                       </Link>
-                    );
-                  })}
-                  <Link href="/tools" onClick={() => setMenu(false)} className="flex items-center gap-3 rounded-lg p-3 text-sm font-semibold text-fg transition-colors hover:bg-sunken">
+                      <ul className="mt-3 space-y-1.5">
+                        {g.tools.map((t) => (
+                          <li key={t.slug}>
+                            <Link
+                              href={`/${t.slug}`}
+                              onClick={() => setMenu(false)}
+                              aria-current={pathname === `/${t.slug}` ? "page" : undefined}
+                              className="text-sm text-fg-2 hover:text-fg hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                            >
+                              {t.title}
+                            </Link>
+                          </li>
+                        ))}
+                        {g.more && (
+                          <li>
+                            <Link href={g.more.href} onClick={() => setMenu(false)} className="text-sm font-semibold text-fg hover:underline">
+                              {g.more.label} →
+                            </Link>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-meta text-fg-3">
+                  <span>Every tool runs in your browser. Files stay on your device.</span>
+                  <Link href="/tools" onClick={() => setMenu(false)} className="font-semibold text-fg hover:underline">
                     All {AVAILABLE_TOOLS.length} tools →
                   </Link>
-                </div>
-                <div className="mt-1 border-t border-line px-3 pb-1 pt-3">
-                  <p className="text-meta text-fg-3">Popular</p>
-                  <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-                    {POPULAR.slice(0, 8).map((slug) => {
-                      const t = AVAILABLE_TOOLS.find((x) => x.slug === slug)!;
-                      return (
-                        <li key={slug}>
-                          <Link href={`/${slug}`} onClick={() => setMenu(false)} className="text-sm text-fg-2 hover:text-fg hover:underline">
-                            {t.title}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
                 </div>
               </div>
             )}
