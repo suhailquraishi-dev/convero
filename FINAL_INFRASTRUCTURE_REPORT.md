@@ -12,7 +12,7 @@ Status key: **Done** = configured and verified. **Configured** = set up, verific
 | Contact email on the site | Configured | Vercel env vars set; live on the next production deploy |
 | Error monitoring (Sentry) | Done | Test events received on the preview (CONVERO-WEB-1, CONVERO-WEB-2) |
 | Analytics (GoatCounter) | Done | Pageview and the full conversion funnel received on the preview; no filenames sent |
-| Uptime monitoring (UptimeRobot) | Pending | Needs you to finish sign-up, then 5 monitors are created |
+| Uptime monitoring (UptimeRobot) | Done | 5 monitors, 5-minute checks, email alerts; test alert sent |
 | Bing Webmaster Tools | Done | Site verified, sitemap submitted, 9 URLs submitted |
 | Hosting and cost review | Done | Usage well under Hobby limits. Pro upgrade is a pending approval |
 | AdSense consent message | Pending | Needs a Google sign-in in the browser pane, then you publish the message |
@@ -63,11 +63,11 @@ The site does not show any legal operator name or address. None was invented.
 - Sitemap `https://convero.online/sitemap.xml` submitted (status "Processing" at submission).
 - URL submission: 9 key URLs submitted. URL inspection showed `/jpg-to-png` as "Not discovered", which is normal before the first crawl.
 
-### 2.5 Uptime monitoring (pending your sign-up)
+### 2.5 Uptime monitoring (UptimeRobot)
 
-Plan: UptimeRobot Free (50 monitors, 5-minute checks; its terms allow commercial use). Better Stack's free tier was rejected because it is for personal use only.
+Account: work.suhailquraishi@gmail.com. Plan: UptimeRobot Free (50 monitors, 5-minute checks; its terms allow commercial use). Better Stack's free tier was rejected because it is for personal use only.
 
-Monitors to create, all HTTP(s), 5-minute interval, email alerts for down and up to work.suhailquraishi@gmail.com:
+Monitors created, all HTTP(s), 5-minute interval, checked from North America, email alerts for down and up to work.suhailquraishi@gmail.com:
 
 | Name | URL | Current check (6 Dec) |
 |---|---|---|
@@ -75,9 +75,9 @@ Monitors to create, all HTTP(s), 5-minute interval, email alerts for down and up
 | JPG to PNG | https://convero.online/jpg-to-png | 200 in 0.14 s |
 | Image compressor | https://convero.online/compress-image | 200 in 0.12 s |
 | PDF merge | https://convero.online/merge-pdf | 200 in 0.13 s |
-| Version endpoint | https://convero.online/api/version (keyword `availableTools`) | 200 in 1.0 s (cold function) |
+| Version endpoint | https://convero.online/api/version | 200 in 1.0 s (cold function) |
 
-Alert test after creation: pause and resume one monitor, or point a temporary monitor at `https://convero.online/this-page-does-not-exist` (404), confirm the down email, then delete it and confirm the up email.
+Alert test: "Send test notifications" on the Home monitor was sent to the account email; confirm it arrived. For a full down and up test, add a temporary monitor for `https://convero.online/this-page-does-not-exist` (404), wait for the down email, then delete it. Keyword checks (for example `availableTools` on the version endpoint) and SSL expiry alerts need a paid plan.
 
 ### 2.6 Hosting (Vercel)
 
@@ -109,7 +109,7 @@ Alert test after creation: pause and resume one monitor, or point a temporary mo
 | Cloudflare DNS | https://dash.cloudflare.com/4cab317cc2bce7932c4b5d64f6e16974/convero.online/dns/records |
 | Sentry issues | https://convero.sentry.io/issues/?project=4512550767362048 |
 | GoatCounter | https://convero.goatcounter.com |
-| UptimeRobot | https://dashboard.uptimerobot.com (after sign-up) |
+| UptimeRobot | https://dashboard.uptimerobot.com/monitors |
 | Bing Webmaster Tools | https://www.bing.com/webmasters/home?siteUrl=https://convero.online/ |
 | Google Search Console | https://search.google.com/search-console?resource_id=sc-domain:convero.online |
 | AdSense | https://adsense.google.com/adsense/u/0/pub-9779361982539537/home |
@@ -168,7 +168,7 @@ Automated checks: `tests/unit/telemetry.spec.ts` (allowlist, dropped file names,
 | `converoMonitoringTest()` on the preview | Received as CONVERO-WEB-1, level info, environment preview, release `convero@0.2.0+88a14ce`, one stack frame from `/_next/static/...` |
 | Envelope POST from the command line | HTTP 200, received as CONVERO-WEB-2 |
 | Error report payload inspected | No message text, no file name, no file content |
-| Uptime monitors | Pending your UptimeRobot sign-up |
+| Uptime monitors | All 5 reported Up after the first checks (Home 74 ms). Test notification sent to the account email |
 
 The two test issues can be resolved in Sentry once you have seen them.
 
@@ -222,7 +222,7 @@ Why it matters: if you leave the employer, codes to that address stop and you co
 
 ## 11. Remaining manual actions
 
-1. Finish UptimeRobot sign-up (then I create the 5 monitors and run the alert test).
+1. Confirm the UptimeRobot test alert email arrived (check spam), and turn on 2FA in UptimeRobot.
 2. Sign in to Google in the browser pane so the AdSense consent message can be prepared; then press Publish.
 3. Send one email each to hello@, support@ and privacy@convero.online from another address and confirm they arrive; check Cloudflare Email Routing, Activity log.
 4. Optional: set up branded sending (section 2.1).
@@ -267,7 +267,7 @@ Why it matters: if you leave the employer, codes to that address stop and you co
 | Error monitoring | Ready (live after merge) |
 | Analytics and privacy disclosures | Ready (live after merge) |
 | Contact emails | Ready after merge and one inbound test |
-| Uptime alerts | Waiting for your sign-up |
+| Uptime alerts | Ready |
 | Ads | Not active, by design. Needs AdSense approval, a published consent message, the Vercel Pro decision and a privacy retest |
 
-**Verdict:** ready for a public launch without ads once the PR is merged and the uptime monitors exist. Ads come later, after the steps in sections 9 and 12.
+**Verdict:** ready for a public launch without ads once the PR is merged. Ads come later, after the steps in sections 9 and 12.
