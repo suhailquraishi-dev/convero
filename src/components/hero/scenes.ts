@@ -34,9 +34,9 @@ export const HERO_SCENES: Scene[] = [
     tool: "png-to-jpg",
     kind: "convert",
     title: "PNG to JPG",
-    description: "Same image, new format",
-    input: { format: "png" },
-    output: { format: "jpg" },
+    description: "Transparent areas get a background",
+    input: { format: "png", content: "image-alpha" },
+    output: { format: "jpg", content: "image-filled" },
   },
   {
     id: "audio",
@@ -45,7 +45,7 @@ export const HERO_SCENES: Scene[] = [
     title: "MP3 to WAV",
     description: "Same sound, uncompressed",
     input: { format: "mp3", content: "audio" },
-    output: { format: "wav", content: "audio" },
+    output: { format: "wav", content: "audio-full" },
   },
   {
     id: "pdf",
@@ -54,7 +54,7 @@ export const HERO_SCENES: Scene[] = [
     title: "PDF to PNG",
     description: "Each page becomes an image",
     input: { format: "pdf" },
-    output: { format: "png", content: "page" },
+    output: { format: "png", content: "pages" },
   },
   {
     id: "data",
@@ -84,7 +84,7 @@ export const EXTRA_SCENES: Scene[] = [
     kind: "trim",
     title: "Trim audio",
     description: "Keep the part you need, saved as WAV",
-    input: { format: "mp3", content: "audio" },
+    input: { format: "mp3", content: "audio-select" },
     output: { format: "wav", content: "audio-trimmed" },
   },
 ];

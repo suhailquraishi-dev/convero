@@ -126,41 +126,42 @@ When files are added the hero does not move: the animation pauses and the illust
 
 `src/components/hero/HeroConversionAnimation.tsx`, scenes in `src/components/hero/scenes.ts`, illustrated files in `src/components/hero/FileObject.tsx`, keyframes (`hz-*`) in `globals.css`.
 
-The idea: a file passes through a gate at the Convero engine. Left of the gate you see the original, right of it the result, so the change happens in front of you rather than behind a cover. Technically the input and output copies travel the same path inside two clip regions (0 to 50 % and 50 to 100 % of the width); the gate line is the seam.
+The idea: the original and the result sit side by side on a framed stage, with the Convero engine between them, and each scene shows what actually changes in that conversion. A pulse carries the file to the engine, a scan line reads the input, the engine ring fills, and a second pulse brings out the result, whose contents then settle in.
 
 ### Scenes (all real, available tools; `validScenes()` drops any that is not)
 
-| Scene | Tool | Before the gate | Result |
+| Scene | Tool | Input | What the result shows |
 | --- | --- | --- | --- |
-| PNG to WebP | png-to-webp | Image file with its thumbnail | Same thumbnail, WEBP band |
-| Merge PDF | merge-pdf | Two fanned documents align into a stack | One stacked PDF |
-| Trim audio | trim-audio | A selection appears on the waveform, the rest dims | Shorter waveform, WAV (trim-audio outputs WAV) |
-| CSV to JSON | csv-to-json | Table with a header row | `[{ key: value }]` structure |
+| PNG to JPG | png-to-jpg | Round artwork on a transparency checkerboard | A background colour sweeps in under the artwork (JPG has no transparency) |
+| MP3 to WAV | mp3-to-wav | Coarse waveform | The waveform rebuilds bar by bar at a finer resolution (uncompressed) |
+| PDF to PNG | pdf-to-png | Document page | Two page pictures are dealt out (one image per page) |
+| CSV to JSON | csv-to-json | Table; each row lights up as it is read | One JSON line is written per row |
+| Merge PDF, Trim audio (spare) | merge-pdf, trim-audio | Two documents align; a selection is marked and the rest dims | One stacked PDF; the kept part as WAV |
 
 No sizes or percentages are shown, so nothing is invented.
 
-### Timing (one scene; T = travel start: 1.3 s, merge 1.8 s, trim 2.0 s)
+### Timing (one scene; P = processing start: 0.9 s, merge 1.7 s, trim 1.8 s)
 
 | Phase | Time | Duration | Easing |
 | --- | --- | --- | --- |
-| Appear | 0 | 500 ms | cubic-bezier(0.22, 1, 0.36, 1) |
-| Recognition hold (merge align at 1.1 s, 600 ms; trim selection at 0.9 s, cut dims at 1.4 s) | 0.5 s to T | 0.8 to 1.5 s | same |
-| Move to the engine | T | 1000 ms | cubic-bezier(0.45, 0, 0.55, 1) |
-| Transform: crossing the gate | T + 1.0 s | 1200 ms | linear, so the seam moves evenly |
-| Output settles | T + 2.2 s | 600 ms | cubic-bezier(0.22, 1, 0.36, 1) |
-| Check badge | T + 2.9 s | 450 ms | cubic-bezier(0.22, 1, 0.36, 1) |
-| Completed hold | to end minus 400 ms | 2.1 s | |
-| Transition (fade while the next file appears) | | 400 ms | ease |
+| Input appears | 0 | 550 ms | cubic-bezier(0.22, 1, 0.36, 1) |
+| Recognition (merge align at 1.0 s; trim selection at 0.8 s, cut dims at 1.3 s) | to P | | |
+| Pulse to the engine, scan line over the input | P | 650 / 1300 ms | cubic-bezier(0.45, 0, 0.55, 1) |
+| Engine ring fills, path marches, mark turns once | P + 0.25 s | 1500 ms | cubic-bezier(0.5, 0, 0.3, 1) |
+| Pulse to the output | P + 1.65 s | 650 ms | as above |
+| Result emerges, then its contents settle | O = P + 1.9 s | 600 ms, parts staggered | cubic-bezier(0.22, 1, 0.36, 1); bars use a light spring |
+| Check badge | O + 1.3 s | 500 ms | cubic-bezier(0.34, 1.56, 0.64, 1) |
+| Hold, then fade while the next file appears | | 1.8 s + 400 ms | ease |
 
-Scenes last 6.0 s (convert, restructure); merge and trim, kept for other pages, last 6.5 and 6.7 s. The homepage loop is 24 s.
+A convert scene lasts 6.3 s; the homepage loop is about 25 s.
 
-Engine: the official mark on a white 52 to 68 px tile. While a file approaches and crosses, the tile gets a thin red outline, the gate line turns red and a 3 px bar inside the tile fills; the mark eases to 0.9 scale and back once. Files pass in front of the tile. No spin, bounce, particles or glow.
+Stage: white card, 28 px radius, 1 px border, soft shadow, faint dot grid fading out from the centre, 236 / 268 / 304 px high. Files are 80 to 148 px wide (25 % of the stage width). The engine is a round 56 to 80 px white tile with the official mark, a light track ring and a red ring that fills while it works.
 
 ### Rules
 
 - **One clock.** The progress segment under the caption is the scene clock: when its animation ends, the next scene mounts. Every other element gets its delay from the scene start, so nothing drifts and pausing the CSS (`data-paused`) freezes the whole story.
 - **No restarts on re-render**: scenes are keyed, and state changes only on the clock.
-- **No layout shift**: fixed height (196 / 248 / 300 px), positions in container query units. Measured CLS over 7 s: 0.0006.
+- **No layout shift**: fixed height (236 / 268 / 304 px), positions in container query units. Measured CLS over a full 27 s loop: 0.0007.
 - **Pauses** off screen, in hidden tabs, while the converter has files, and while a mouse pointer rests on it. There is no pause button (owner's decision), so a looping animation without a control falls short of WCAG 2.2.2.
 - **Reduced motion**: one complete still frame (the input on the left, the result with its check on the right). `docs/media/phase5/state-reduced-1440.png`.
 - **Hidden from assistive technology**; the page says the same in text.
