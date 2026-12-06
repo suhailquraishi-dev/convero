@@ -5,6 +5,8 @@
  * memory across the switch. They wait in this browser's IndexedDB on the converter's own origin,
  * which pages with ads cannot read, and are deleted as soon as the next tool takes them. Anything
  * not taken within two minutes (a closed tab, a failed navigation) is deleted on the next visit.
+ * Safari in private browsing (and WebKit in tests) refuses File and Blob values in IndexedDB, so
+ * the files are then stored as bytes with their name and type, and rebuilt on arrival.
  * If IndexedDB is unavailable the files stay in memory, which still works within one page.
  */
 const DB = "convero-handoff";
@@ -12,10 +14,26 @@ const STORE = "files";
 const TTL_MS = 2 * 60 * 1000;
 const memory = new Map<string, File[]>();
 
+/** A file as plain bytes, for browsers that cannot store File objects. */
+interface Bytes {
+  name: string;
+  type: string;
+  lastModified: number;
+  data: ArrayBuffer;
+}
+
 interface Entry {
   id: string;
   at: number;
-  files: File[];
+  files: (File | Bytes)[];
+}
+
+async function asBytes(f: File): Promise<Bytes> {
+  return { name: f.name, type: f.type, lastModified: f.lastModified, data: await f.arrayBuffer() };
+}
+
+function asFile(f: File | Bytes): File {
+  return f instanceof File ? f : new File([f.data], f.name, { type: f.type, lastModified: f.lastModified });
 }
 
 function open(): Promise<IDBDatabase> {
@@ -54,7 +72,12 @@ export async function handoff(files: File[]): Promise<string> {
   try {
     const db = await open();
     await sweep(db);
-    await tx(db, "readwrite", (s) => s.put({ id, at: Date.now(), files } satisfies Entry));
+    try {
+      await tx(db, "readwrite", (s) => s.put({ id, at: Date.now(), files } satisfies Entry));
+    } catch {
+      const bytes = await Promise.all(files.map(asBytes));
+      await tx(db, "readwrite", (s) => s.put({ id, at: Date.now(), files: bytes } satisfies Entry));
+    }
     db.close();
   } catch {
     memory.set(id, files);
@@ -75,7 +98,7 @@ export async function takeHandoff(id: string): Promise<File[] | undefined> {
     await tx(db, "readwrite", (s) => void s.delete(id));
     await sweep(db);
     db.close();
-    return entry && Date.now() - entry.at <= TTL_MS ? entry.files : undefined;
+    return entry && Date.now() - entry.at <= TTL_MS ? entry.files.map(asFile) : undefined;
   } catch {
     return undefined;
   }
