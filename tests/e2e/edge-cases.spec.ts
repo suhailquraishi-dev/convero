@@ -4,6 +4,7 @@
  */
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
+import { PDFDocument } from "pdf-lib";
 import { addFiles, converter, fixture, guard, imageSize, magic, reveal, runAndDownload, sample } from "./helpers";
 
 test("corrupt PNG fails with a clear message", async ({ page }) => {
@@ -132,7 +133,12 @@ test("repeated conversions give the same result", async ({ page }) => {
 test("cancelling a running job stops it", async ({ page }) => {
   await guard(page);
   await page.goto("/pdf-to-png?dpi=300");
-  await addFiles(page, [sample("convero-sample-document-1.pdf")]);
+  // A 3-page sample renders in under a second, so the job can end before the click lands:
+  // make a 60-page document so there is always a running job to cancel.
+  const src = await PDFDocument.load(fs.readFileSync(sample("convero-sample-document-1.pdf")));
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 20; i++) for (const p of await doc.copyPages(src, src.getPageIndices())) doc.addPage(p);
+  await addFiles(page, [{ name: "long-document.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }]);
   await converter(page).getByTestId("run").click();
   const cancel = converter(page).getByRole("button", { name: /^Cancel/ }).first();
   await (await reveal(page, cancel)).click({ timeout: 5_000 });
