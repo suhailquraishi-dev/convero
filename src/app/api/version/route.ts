@@ -2,8 +2,9 @@ import { BUILT_AT, RELEASE } from "@/lib/build";
 import { PRESETS } from "@/lib/landing";
 import { AVAILABLE_TOOLS } from "@/lib/registry";
 
-// Rendered on every request and never stored by a browser or the CDN, so it always shows what is live.
-export const dynamic = "force-dynamic";
+// Written once per build (it changes only with a deploy). Never stored by a browser or a CDN: see
+// VERSION_HEADERS in src/lib/http-rules.ts.
+export const dynamic = "force-static";
 
 const NO_STORE = "no-store, max-age=0";
 
@@ -17,6 +18,6 @@ export function GET() {
       availableTools: AVAILABLE_TOOLS.length,
       presetLandingPages: PRESETS.length,
     },
-    { headers: { "Cache-Control": NO_STORE, "CDN-Cache-Control": NO_STORE, "Vercel-CDN-Cache-Control": NO_STORE } },
+    { headers: { "Cache-Control": NO_STORE, "CDN-Cache-Control": NO_STORE } },
   );
 }

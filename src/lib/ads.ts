@@ -4,7 +4,7 @@
  * Site verification uses the `google-adsense-account` meta tag, which is always in the
  * server-rendered head and costs nothing. The ad script itself is heavy (measured at about
  * 260 KB of JS and 170 ms of extra blocking time on the homepage), so it is loaded only when needed:
- *  1. Never outside production deploys (VERCEL_ENV=production, or NODE_ENV=production when
+ *  1. Never outside production deploys (DEPLOY_ENV=production, from VERCEL_ENV or the Cloudflare build branch, or NODE_ENV=production when
  *     not on Vercel). Never in `next dev` or Vercel previews.
  *  2. NEXT_PUBLIC_ADSENSE_SCRIPT chooses how it loads:
  *       unset or "head" (default): a server-rendered async tag in <head> on every page, as Google's snippet asks.
@@ -28,8 +28,8 @@ export const ADSENSE_PUBLISHER_ID = ADSENSE_CLIENT.replace(/^ca-/, "");
 export const GOOGLE_ADS_TXT_CERT = "f08c47fec0942fa0";
 
 export function isProductionDeploy() {
-  const vercelEnv = process.env.VERCEL_ENV;
-  if (vercelEnv) return vercelEnv === "production";
+  const deployEnv = process.env.DEPLOY_ENV;
+  if (deployEnv) return deployEnv === "production";
   return process.env.NODE_ENV === "production";
 }
 

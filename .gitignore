@@ -47,3 +47,5 @@ public/pdf.worker.min.mjs
 /playwright-report/
 /blob-report/
 /.claude/worktrees/
+.cloudflare/
+/dist/
