@@ -21,9 +21,9 @@ test.describe("http", () => {
     expect(csp).toMatch(/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'(;|$)/);
     expect(csp).toContain("form-action 'none'");
     expect(csp).toMatch(/frame-ancestors 'self' https?:\/\/[^ ;]+/);
-    // No third-party host anywhere in the converter's policy.
-    // (With one origin, as in previews, the policy names no host at all.)
-    expect((csp.match(/https?:\/\/[^ ;]+/g) ?? []).every((o) => o === new URL(page.url()).origin)).toBe(true);
+    // No host to load from or contact: the only host named is the site allowed to embed it.
+    const loading = csp.split(";").filter((d) => !d.trim().startsWith("frame-ancestors")).join(";");
+    expect(loading).not.toMatch(/https?:\/\//);
     expect(res.headers()["x-robots-tag"]).toContain("noindex");
     const html = await res.text();
     expect(html).not.toMatch(/googlesyndication|googletagmanager|goatcounter|sentry/i);
