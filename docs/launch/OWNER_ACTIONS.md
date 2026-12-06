@@ -19,7 +19,7 @@ Things only you can do: they need your accounts, your identity, payment or a dec
 - [ ] After each merge: production deploys; I check it and report. If anything breaks, Vercel Instant Rollback restores the previous deployment in one click (Deployments, the previous one, Promote / Instant Rollback).
 - [ ] Vercel, Project, Domains: `app.convero.online` shows "Valid Configuration" (it showed "Invalid Configuration" right after it was added; the certificate and DNS already work).
 
-- [ ] **CI in two-origin mode** (optional, recommended). The GitHub token on this Mac cannot change workflow files, so CI builds the site and converter on one origin. To test the real two-origin setup in CI, apply `docs/launch/ci-two-origins.patch` yourself (GitHub, `.github/workflows/ci.yml`, edit, add the two `env` lines under `npm run build`), or give the token the `workflow` scope and ask me to.
+- [ ] **CI in two-origin mode and the Google Ads check** (you chose to add the token scope). The token git uses on this Mac (saved in the macOS keychain) cannot change workflow files. On github.com: your photo, Settings, Developer settings, Personal access tokens. For a classic token tick `workflow`; for a fine-grained token give this repository "Workflows: Read and write". Keep the same token so nothing on this Mac changes, then tell me: I push the ready branch `ci-two-origins` and open its pull request. It makes CI build the site and converter on two origins, as in production, and run `npm run test:ads` on every pull request.
 
 ## 3. Commercial hosting (before ads earn money or campaigns start)
 
@@ -42,7 +42,7 @@ The site does not currently say who runs it. Google Ads advertiser verification 
 - [ ] Complete advertiser verification when Google asks (it asks for the operator's identity documents; do this yourself).
 - [ ] Link Search Console to Ads (Tools, Linked accounts).
 - [ ] Create the conversion action "Download after conversion" exactly as in `docs/growth/MEASUREMENT.md`, then send me the `AW-` ID and the conversion label (these are public IDs, not secrets), or set them yourself in Vercel (Production only): `NEXT_PUBLIC_GOOGLE_ADS_ID`, `NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_LABEL`. Redeploy.
-- [ ] Check with Google Tag Assistant: one conversion after convert and download, none before.
+- [ ] Check with Google Tag Assistant: one conversion after convert and download, none before. The site side is already tested automatically (`npm run test:ads`, see `docs/growth/MEASUREMENT.md`); this step confirms Google receives it with your real IDs.
 - [ ] Build the campaigns from `GOOGLE_SEARCH_CAMPAIGN.md` **paused**. Enable them only when you are ready; that is the moment money is spent.
 
 ## 6. Consent and privacy

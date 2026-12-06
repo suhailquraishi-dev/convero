@@ -4,7 +4,8 @@
  */
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
-import { addFiles, converter, fixture, guard, imageSize, magic, runAndDownload, sample } from "./helpers";
+import { PDFDocument } from "pdf-lib";
+import { addFiles, converter, fixture, guard, imageSize, magic, reveal, runAndDownload, sample } from "./helpers";
 
 test("corrupt PNG fails with a clear message", async ({ page }) => {
   await guard(page);
@@ -121,9 +122,10 @@ test("repeated conversions give the same result", async ({ page }) => {
   await page.goto("/png-to-webp");
   await addFiles(page, [sample("convero-sample-graphic.png")]);
   const a = await runAndDownload(page);
-  await converter(page).getByRole("button", { name: /Convert to WebP again/ }).first().click();
+  await (await reveal(page, converter(page).getByRole("button", { name: /Convert to WebP again/ }).first())).click();
   await expect(converter(page).getByText("Done").first()).toBeVisible();
-  const [dl] = await Promise.all([page.waitForEvent("download"), converter(page).getByTestId("download-result").first().click()]);
+  const again = await reveal(page, converter(page).getByTestId("download-result").first());
+  const [dl] = await Promise.all([page.waitForEvent("download"), again.click()]);
   const b = fs.readFileSync((await dl.path())!);
   expect(b.length).toBe(a.buf.length);
 });
@@ -131,9 +133,15 @@ test("repeated conversions give the same result", async ({ page }) => {
 test("cancelling a running job stops it", async ({ page }) => {
   await guard(page);
   await page.goto("/pdf-to-png?dpi=300");
-  await addFiles(page, [sample("convero-sample-document-1.pdf")]);
+  // A 3-page sample renders in under a second, so the job can end before the click lands:
+  // make a 60-page document so there is always a running job to cancel.
+  const src = await PDFDocument.load(fs.readFileSync(sample("convero-sample-document-1.pdf")));
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 20; i++) for (const p of await doc.copyPages(src, src.getPageIndices())) doc.addPage(p);
+  await addFiles(page, [{ name: "long-document.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }]);
   await converter(page).getByTestId("run").click();
-  await converter(page).getByRole("button", { name: /^Cancel/ }).first().click({ timeout: 5_000 });
+  const cancel = converter(page).getByRole("button", { name: /^Cancel/ }).first();
+  await (await reveal(page, cancel)).click({ timeout: 5_000 });
   await expect(converter(page).getByText("Cancelled").first()).toBeVisible();
   await expect(converter(page).getByTestId("download-result")).toHaveCount(0);
 });

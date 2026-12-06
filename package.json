@@ -13,9 +13,11 @@
     "test:e2e": "playwright test --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit",
     "test:chromium": "playwright test --project=unit --project=chromium",
     "test:all": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "test:ads": "VERCEL_ENV=production NEXT_PUBLIC_SITE_URL=http://localhost:3100 NEXT_PUBLIC_APP_ORIGIN=http://127.0.0.1:3100 NEXT_PUBLIC_GOOGLE_ADS_ID=AW-123456789 NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_LABEL=TestLabel_123 NEXT_PUBLIC_ANALYTICS_PROVIDER=goatcounter NEXT_PUBLIC_GOATCOUNTER_URL=https://test.goatcounter.com/count next build && ADS_E2E=1 playwright test tests/e2e/google-ads.spec.ts --project=chromium"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",

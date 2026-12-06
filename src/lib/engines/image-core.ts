@@ -6,6 +6,7 @@
 import { FORMATS } from "../formats";
 import type { Settings } from "../registry";
 import { formatBytes, UserError } from "../utils";
+import { stripJpegMetadata } from "./jpeg-clean";
 
 export const ENCODABLE = ["png", "jpg", "webp"];
 const MAX_PIXELS = 100_000_000;
@@ -54,13 +55,34 @@ export function release(c: AnyCanvas) {
 
 export async function encode(env: CanvasEnv, canvas: AnyCanvas, format: string, quality: number): Promise<Blob> {
   const mime = FORMATS[format].mime;
+  if (format === "webp" && !(await canEncodeWebp(env))) return encodeWebpWasm(canvas, quality);
   const blob = await env.encode(canvas, mime, quality).catch(() => null);
   if (!blob) throw new UserError("Encoding failed. The image may be too large for this device.");
   if (blob.type !== mime) throw new UserError(`Your browser can't encode ${FORMATS[format].label}. Pick another output format.`);
+  if (format === "jpg") return new Blob([stripJpegMetadata(new Uint8Array(await blob.arrayBuffer())) as BlobPart], { type: mime });
   return blob;
 }
 
+/**
+ * Safari, and so every browser on iPhone and iPad, cannot make WebP from a canvas. There the
+ * pixels go to libwebp compiled to WebAssembly (@jsquash/webp), loaded from this origin only
+ * when needed. Nothing leaves the browser.
+ */
+async function encodeWebpWasm(canvas: AnyCanvas, quality: number): Promise<Blob> {
+  const ctx = canvas.getContext("2d") as Ctx2D | null;
+  if (!ctx) throw new UserError("Your browser could not create a drawing surface. Close other tabs and try again.");
+  try {
+    const { default: webp } = await import("@jsquash/webp/encode");
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const out = await webp(pixels, { quality: Math.round(Math.min(1, Math.max(0, quality)) * 100) });
+    return new Blob([out], { type: "image/webp" });
+  } catch {
+    throw new UserError("Encoding failed. The image may be too large for this device.");
+  }
+}
+
 let webpSupport: Promise<boolean> | null = null;
+/** Whether the browser's own canvas can make WebP (Chrome, Edge, Firefox: yes; Safari: no). */
 export function canEncodeWebp(env: CanvasEnv) {
   webpSupport ??= (async () => {
     try {
@@ -92,7 +114,7 @@ export async function resolveTarget(env: CanvasEnv, setting: string | undefined,
   if (setting && ENCODABLE.includes(setting)) return setting;
   if (setting === "auto") {
     if (input === "jpg") return "jpg";
-    return (await canEncodeWebp(env)) ? "webp" : "jpg";
+    return "webp";
   }
   // "same" or missing: keep input when we can encode it.
   if (input && ENCODABLE.includes(input)) return input;
