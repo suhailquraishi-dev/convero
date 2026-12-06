@@ -19,6 +19,8 @@ Things only you can do: they need your accounts, your identity, payment or a dec
 - [ ] After each merge: production deploys; I check it and report. If anything breaks, Vercel Instant Rollback restores the previous deployment in one click (Deployments, the previous one, Promote / Instant Rollback).
 - [ ] Vercel, Project, Domains: `app.convero.online` shows "Valid Configuration" (it showed "Invalid Configuration" right after it was added; the certificate and DNS already work).
 
+- [ ] **CI in two-origin mode** (optional, recommended). The GitHub token on this Mac cannot change workflow files, so CI builds the site and converter on one origin. To test the real two-origin setup in CI, apply `docs/launch/ci-two-origins.patch` yourself (GitHub, `.github/workflows/ci.yml`, edit, add the two `env` lines under `npm run build`), or give the token the `workflow` scope and ask me to.
+
 ## 3. Commercial hosting (before ads earn money or campaigns start)
 
 - [ ] Vercel's Hobby plan is for personal, non-commercial use. With AdSense ads and paid Google Ads, move the project to **Vercel Pro** ($20 a month; see `OPERATING_COSTS.md`). This is a purchase: your decision, your card.

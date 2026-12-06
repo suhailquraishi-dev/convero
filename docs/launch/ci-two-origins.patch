@@ -1,0 +1,18 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 87ebc4c..e19b63e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -23,8 +23,12 @@ jobs:
+       - run: npm ci
+       - run: npm run lint
+       - run: npm run typecheck
+-      # Playwright starts next start for every project, so build first.
++      # Playwright starts next start for every project, so build first. The page is served as
++      # localhost and the converter as 127.0.0.1, so browser tests cross a real origin boundary.
+       - run: npm run build
++        env:
++          NEXT_PUBLIC_SITE_URL: http://localhost:3100
++          NEXT_PUBLIC_APP_ORIGIN: http://127.0.0.1:3100
+       - run: npm test
+       - uses: actions/upload-artifact@v4
+         with:

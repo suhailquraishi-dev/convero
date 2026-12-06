@@ -10,7 +10,7 @@ Date: 6 December 2026. Scope: the 12 launch priorities. Code is on five stacked 
 | `seo-share` | Priorities 8, 9 |
 | `launch-docs` | Priorities 6, 10, 11, 12, the owner checklist and this report |
 
-Test totals on the final local build: unit plus Chromium 154 passed, 0 failed; Firefox, mobile Chromium (Pixel 7) and mobile WebKit (iPhone 15) all passed; desktop WebKit 14 failed, all of which fail the same way on `main` on this Mac (details at the end). CI runs every project on Linux for each pull request.
+Test totals on the final local build: unit plus Chromium 154 passed, 0 failed; Firefox, mobile Chromium (Pixel 7) and mobile WebKit (iPhone 15) all passed; desktop WebKit 14 failed, all of which fail the same way on `main` on this Mac (details at the end). CI runs every project on Linux for each pull request, building site and converter on one origin (the workflow change for two origins needs a token scope this Mac does not have: `ci-two-origins.patch`, owner checklist section 2). A one-origin local build was also run: unit plus Chromium 153 passed after a test fix.
 
 ## 1. Separate production, preview and internal analytics: Resolved in code
 
