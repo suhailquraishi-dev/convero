@@ -5,6 +5,8 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
 import { PRESETS } from "../../src/lib/landing";
 import { AVAILABLE_TOOLS } from "../../src/lib/registry";
 import { ALIAS_REDIRECTS } from "../../src/lib/routes";
@@ -29,6 +31,22 @@ test.describe("http", () => {
     const paths = await sitemapPaths(request);
     expect(paths.length).toBeGreaterThan(80);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  test("crawler policy, llms.txt, IndexNow key and guide dates", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    for (const bot of ["Googlebot", "Bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "GPTBot"]) expect(robots).toContain(`User-Agent: ${bot}`);
+    expect(robots).not.toMatch(/Disallow: \/\s*$/m);
+    const llms = await request.get("/llms.txt");
+    expect(llms.status()).toBe(200);
+    expect(llms.headers()["content-type"]).toContain("text/plain");
+    expect(await llms.text()).toMatch(/^# Convero/);
+    const xml = await (await request.get("/sitemap.xml")).text();
+    expect(xml).toMatch(/<loc>[^<]+\/guides\/jpg-vs-png<\/loc>\s*<lastmod>2026-12-06/);
+    // Only guides carry a date; other pages must not claim to change on every build.
+    expect(xml).not.toMatch(/<loc>[^<]+\/jpg-to-png<\/loc>\s*<lastmod>/);
+    const key = fs.readdirSync(path.join(__dirname, "../../public")).find((f) => /^[0-9a-f]{32}\.txt$/.test(f))!;
+    expect((await (await request.get(`/${key}`)).text()).trim()).toBe(key.replace(".txt", ""));
   });
 
   test("every sitemap page: 200, one H1, unique title, description, self canonical, Open Graph, valid JSON-LD", async ({ request }) => {
