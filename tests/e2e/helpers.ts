@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -9,7 +9,24 @@ export const fixture = (name: string) => path.join(FIXTURES, name);
 
 const AD_HOSTS = /googlesyndication|doubleclick|adtrafficquality|fundingchoices|googletagservices|google\.com\/(recaptcha|adsense)/;
 
-/** Blocks ad hosts and records every request that is not to the site itself. */
+/**
+ * The converter runs in an iframe on its own origin (src/lib/embed.ts). In CI and locally the page
+ * is served from localhost and the converter from 127.0.0.1, so tests cross a real origin boundary.
+ */
+export const converter = (page: Page): FrameLocator => page.frameLocator("[data-converter] iframe");
+
+/** Waits until the converter has loaded and reported its height (or the page has none). */
+export async function converterReady(page: Page) {
+  await page.waitForFunction(() => {
+    const box = document.querySelector<HTMLElement>("[data-converter]");
+    return !box || !!box.style.height;
+  });
+}
+
+/** The site's and the converter's own hosts. */
+const SELF = new Set(["localhost", "127.0.0.1", ...[process.env.BASE_URL, process.env.BASE_APP_URL].filter(Boolean).map((u) => new URL(u!).hostname)]);
+
+/** Blocks ad hosts and records every request that is not to the site or the converter. */
 export async function guard(page: Page) {
   const external: string[] = [];
   const posts: string[] = [];
@@ -18,7 +35,7 @@ export async function guard(page: Page) {
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (u.protocol === "blob:" || u.protocol === "data:") return;
-    if (u.hostname !== "localhost") external.push(u.hostname);
+    if (!SELF.has(u.hostname)) external.push(u.hostname);
     if (r.method() !== "GET" && r.method() !== "HEAD") posts.push(`${r.method()} ${u.pathname}`);
   });
   page.on("pageerror", (e) => errors.push(e.message));
@@ -26,14 +43,18 @@ export async function guard(page: Page) {
 }
 
 export async function addFiles(page: Page, files: string[] | { name: string; mimeType: string; buffer: Buffer }[]) {
-  await page.locator('input[type="file"]').first().setInputFiles(files as never);
+  await converter(page).locator('input[type="file"]').first().setInputFiles(files as never);
 }
 
 /** Clicks the run button, waits for the first result and downloads it. */
 export async function runAndDownload(page: Page) {
-  await page.getByTestId("run").click();
-  const dl = page.getByTestId("download-result").first();
+  await converter(page).getByTestId("run").click();
+  const dl = converter(page).getByTestId("download-result").first();
   await expect(dl).toBeVisible({ timeout: 45_000 });
+  // WebKit does not scroll the page for an element inside a cross-origin frame, so the sticky
+  // header can cover it: bring it to the middle of the window first, as a visitor would.
+  const box = await dl.boundingBox();
+  if (box) await page.evaluate((y) => window.scrollBy(0, y - window.innerHeight / 2), box.y);
   const [download] = await Promise.all([page.waitForEvent("download"), dl.click()]);
   const file = await download.path();
   return { name: download.suggestedFilename(), buf: fs.readFileSync(file!) };

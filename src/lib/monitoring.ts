@@ -12,6 +12,7 @@
  */
 import { RELEASE } from "./build";
 import { safeProps, type EventProps } from "./analytics";
+import { isEmbedded, toParent } from "./embed";
 
 export type IssueKind =
   /** An uncaught error or rejected promise in Convero's own code. */
@@ -127,61 +128,92 @@ export interface ReportOptions {
  */
 export function report(kind: IssueKind, error?: unknown, props: EventProps = {}, opts: ReportOptions = {}): boolean {
   try {
-    if (!dsn || typeof window === "undefined" || typeof fetch === "undefined") return false;
-    const level = LEVEL[kind];
-    const tags = safeProps(props);
-    const key = `${kind}:${tags.tool ?? ""}:${errorType(error)}`;
-    if (!opts.force) {
-      if (sent >= MAX_PER_PAGE || seen.has(key)) return false;
-      if (Math.random() >= SAMPLE[level]) return false;
-    }
-    seen.add(key);
-    sent++;
-
-    const origin = window.location.origin;
+    if (!dsn || typeof window === "undefined") return false;
     const type = errorType(error);
-    const frames = ownFrames(error instanceof Error ? error.stack : undefined, origin);
-    const id = uuid();
-    const event = {
-      event_id: id,
-      timestamp: Date.now() / 1000,
-      platform: "javascript",
-      level,
-      logger: "convero",
-      release: `convero@${RELEASE.version}+${RELEASE.commit}`,
-      environment: RELEASE.environment,
-      // Path only: no query string or fragment.
-      request: { url: origin + window.location.pathname, headers: { "User-Agent": navigator.userAgent } },
-      tags: { kind, ...Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, String(v)])) },
-      // Grouped by kind, tool and error class, so one broken tool is one issue.
-      fingerprint: kind === "app_error" ? ["{{ default }}"] : [kind, String(tags.tool ?? tags.engine ?? "-"), type],
-      exception: {
-        values: [
-          {
-            type,
-            // A fixed label instead of the real message.
-            value: kind.replace(/_/g, " "),
-            ...(frames.length ? { stacktrace: { frames } } : {}),
-            mechanism: { type: kind === "app_error" ? "onerror" : "generic", handled: kind !== "app_error" },
-          },
-        ],
-      },
-    };
-    const body = `${JSON.stringify({ event_id: id, sent_at: new Date().toISOString(), dsn: dsn.raw })}\n{"type":"event"}\n${JSON.stringify(event)}`;
-    fetch(`${dsn.url}?sentry_key=${dsn.key}&sentry_version=7&sentry_client=convero%2F1.0`, {
-      method: "POST",
-      body,
-      // text/plain avoids a CORS preflight; credentials are never sent.
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      credentials: "omit",
-      keepalive: true,
-      referrerPolicy: "origin",
-    }).catch(() => {});
-    return true;
+    const frames = ownFrames(error instanceof Error ? error.stack : undefined, window.location.origin);
+    // The converter iframe never contacts Sentry: it passes the cleaned report to the page.
+    if (isEmbedded()) {
+      toParent({ t: "report", kind, type, frames, props: safeProps(props), force: opts.force });
+      return true;
+    }
+    return deliver(kind, type, frames, props, opts);
   } catch {
     // Monitoring must never break the tool.
     return false;
   }
+}
+
+/**
+ * A report passed up from the converter iframe. Every field is checked again here, because the
+ * page treats anything arriving by postMessage as untrusted.
+ */
+export function reportFromEmbed(m: { kind: unknown; type: unknown; frames: unknown; props: unknown; force?: unknown }): boolean {
+  try {
+    if (typeof m.kind !== "string" || !(m.kind in LEVEL)) return false;
+    const type = typeof m.type === "string" && /^[A-Za-z]{1,40}$/.test(m.type) ? m.type : "Error";
+    const frames: Frame[] = (Array.isArray(m.frames) ? m.frames : []).slice(0, 40).flatMap((f) => {
+      const x = f as Partial<Frame>;
+      if (typeof x.filename !== "string" || !/^\/[\w\-./]{0,200}$/.test(x.filename)) return [];
+      const fn = typeof x.function === "string" ? x.function.replace(/[^\w$.<>[\] ]/g, "").slice(0, 80) || undefined : undefined;
+      const num = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e7 ? v : undefined);
+      return [{ function: fn, filename: x.filename, lineno: num(x.lineno), colno: num(x.colno), in_app: true as const }];
+    });
+    return deliver(m.kind as IssueKind, type, frames, safeProps((m.props ?? {}) as EventProps), { force: m.force === true });
+  } catch {
+    return false;
+  }
+}
+
+function deliver(kind: IssueKind, type: string, frames: Frame[], props: EventProps, opts: ReportOptions): boolean {
+  if (!dsn || typeof fetch === "undefined") return false;
+  const level = LEVEL[kind];
+  const tags = safeProps(props);
+  const key = `${kind}:${tags.tool ?? ""}:${type}`;
+  if (!opts.force) {
+    if (sent >= MAX_PER_PAGE || seen.has(key)) return false;
+    if (Math.random() >= SAMPLE[level]) return false;
+  }
+  seen.add(key);
+  sent++;
+
+  const origin = window.location.origin;
+  const id = uuid();
+  const event = {
+    event_id: id,
+    timestamp: Date.now() / 1000,
+    platform: "javascript",
+    level,
+    logger: "convero",
+    release: `convero@${RELEASE.version}+${RELEASE.commit}`,
+    environment: RELEASE.environment,
+    // Path only: no query string or fragment.
+    request: { url: origin + window.location.pathname, headers: { "User-Agent": navigator.userAgent } },
+    tags: { kind, ...Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, String(v)])) },
+    // Grouped by kind, tool and error class, so one broken tool is one issue.
+    fingerprint: kind === "app_error" ? ["{{ default }}"] : [kind, String(tags.tool ?? tags.engine ?? "-"), type],
+    exception: {
+      values: [
+        {
+          type,
+          // A fixed label instead of the real message.
+          value: kind.replace(/_/g, " "),
+          ...(frames.length ? { stacktrace: { frames } } : {}),
+          mechanism: { type: kind === "app_error" ? "onerror" : "generic", handled: kind !== "app_error" },
+        },
+      ],
+    },
+  };
+  const body = `${JSON.stringify({ event_id: id, sent_at: new Date().toISOString(), dsn: dsn.raw })}\n{"type":"event"}\n${JSON.stringify(event)}`;
+  fetch(`${dsn.url}?sentry_key=${dsn.key}&sentry_version=7&sentry_client=convero%2F1.0`, {
+    method: "POST",
+    body,
+    // text/plain avoids a CORS preflight; credentials are never sent.
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
+    credentials: "omit",
+    keepalive: true,
+    referrerPolicy: "origin",
+  }).catch(() => {});
+  return true;
 }
 
 function isNoise(e: unknown) {

@@ -26,6 +26,10 @@ export default function Cookies() {
         They are needed for features you choose to use, and you can remove them at any time by clearing this site&apos;s data in your browser settings.
       </p>
       <p>
+        When you send files or a result on to another tool, they are kept in your browser&apos;s storage (IndexedDB) only until that tool opens them, and at
+        most two minutes. They never leave your device.
+      </p>
+      <p>
         Convero&apos;s usage statistics and error reports, described in the <Link href="/privacy">privacy policy</Link>, set no cookies and store nothing in
         your browser.
       </p>

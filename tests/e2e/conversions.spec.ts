@@ -8,7 +8,7 @@ import { PDFDocument } from "pdf-lib";
 import fs from "node:fs";
 import { AVAILABLE_TOOLS, type Tool } from "../../src/lib/registry";
 import { samplesFor } from "../../src/lib/samples";
-import { addFiles, guard, imageSize, magic, runAndDownload, sample, wavInfo } from "./helpers";
+import { addFiles, converter, guard, imageSize, magic, runAndDownload, sample, wavInfo } from "./helpers";
 
 const SIZES: Record<string, { w: number; h: number }> = {
   "convero-sample-graphic.png": { w: 400, h: 300 },
@@ -144,7 +144,7 @@ for (const tool of AVAILABLE_TOOLS) {
     const g = await guard(page);
     await page.goto(`/${tool.slug}`);
     await addFiles(page, inputs.map(sample));
-    await expect(page.getByTestId("run")).toBeEnabled();
+    await expect(converter(page).getByTestId("run")).toBeEnabled();
     const out = await runAndDownload(page);
     await check(tool, inputs, out);
     expect(g.errors, "no page errors").toEqual([]);

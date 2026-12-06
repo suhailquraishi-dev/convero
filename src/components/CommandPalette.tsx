@@ -10,6 +10,7 @@ import { PRESETS } from "@/lib/landing";
 import { getFavourites } from "@/lib/favourites";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
+import { isEmbedded, toParent } from "@/lib/embed";
 import { FileIcon } from "./FileIcon";
 import { RequestToolLink } from "./RequestToolLink";
 
@@ -324,6 +325,8 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const restore = useRef<HTMLElement | null>(null);
 
   const open = useCallback(() => {
+    // Inside the converter iframe the search opens on the page around it.
+    if (isEmbedded()) return toParent({ t: "palette" });
     restore.current = document.activeElement as HTMLElement | null;
     setOpen(true);
   }, []);
@@ -336,6 +339,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        if (isEmbedded()) return toParent({ t: "palette" });
         if (isOpen) close();
         else open();
       }

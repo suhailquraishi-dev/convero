@@ -10,7 +10,7 @@ import path from "node:path";
 import { PRESETS } from "../../src/lib/landing";
 import { AVAILABLE_TOOLS } from "../../src/lib/registry";
 import { ALIAS_REDIRECTS } from "../../src/lib/routes";
-import { guard } from "./helpers";
+import { converterReady, guard } from "./helpers";
 
 async function sitemapPaths(request: import("@playwright/test").APIRequestContext) {
   const xml = await (await request.get("/sitemap.xml")).text();
@@ -165,10 +165,13 @@ test("no horizontal overflow at any width", async ({ page }) => {
 
 test("accessibility: no serious or critical axe violations", async ({ page }) => {
   await guard(page);
+  // Settled colours only: mid-fade frames of the hero animation are not what visitors read.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const p of PAGES) {
     await page.goto(p);
+    await converterReady(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).exclude(".adsbygoogle").analyze();
     const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-    expect(serious.map((v) => `${p}: ${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+    expect(serious.map((v) => `${p}: ${v.id} (${v.nodes.length}) ${v.help}: ${v.nodes.map((n) => `${n.target.join(" > ")} ${n.failureSummary?.split("\n")[1] ?? ""}`).join("; ")}`)).toEqual([]);
   }
 });

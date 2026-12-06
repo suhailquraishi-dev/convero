@@ -55,36 +55,53 @@ message or a valid partial result, never a page crash. **PASS**
 - **JSON-LD:** built from static registry data. `<` is now escaped as `<`, so a future tool name can't close the script tag. **REVIEW**
 - **No HTML from files:** no file content is ever inserted as HTML; text previews use text nodes. **REVIEW**
 
-## Headers (new in this branch)
+## Headers
+
+Site pages (everything except `/embed`):
 
 | Header | Value |
 |---|---|
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | camera, microphone, geolocation, USB, serial and HID all disabled |
-| `Content-Security-Policy` | `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'` |
+| `Content-Security-Policy` | `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests` (the last directive only when the site is served over https) |
 
-**PASS** in the local build; not yet live.
+Site pages carry AdSense and measurement, which load from many Google hosts that change over time, so their policy does not list script hosts. A wrong list would break ads or consent without warning. Files are not handled on these pages any more (see below), so this is no longer a file-privacy risk.
 
-- A strict `script-src` CSP was not added. AdSense loads scripts and frames from many Google hosts that change over time. A wrong list would break ads or consent without warning.
-- HSTS comes from Vercel.
+Converter pages (`/embed`, served from `NEXT_PUBLIC_APP_ORIGIN`, production `https://app.convero.online`):
+
+| Directive | Value | Why |
+|---|---|---|
+| `default-src` | `'self'` | Nothing from another host. |
+| `script-src` | `'self' 'unsafe-inline' 'wasm-unsafe-eval'` | Next.js bootstrap is inline (static pages cannot carry nonces); WebAssembly for the PDF engine. No other host. |
+| `connect-src` | `'self' blob: data:` | The converter can contact only its own origin, so even injected code could not send a file out. |
+| `img-src`, `media-src` | `'self' blob: data:` | Previews of local files. |
+| `worker-src` | `'self' blob:` | Image worker and pdf.js worker. |
+| `frame-src` | `'none'` | |
+| `form-action`, `base-uri` | `'none'` | |
+| `object-src` | `'none'` | |
+| `frame-ancestors` | `'self'` and the site origin | Only Convero's own pages can embed the converter. |
+
+Also `X-Robots-Tag: noindex, nofollow` and the baseline headers above. Tested in `tests/e2e/isolation.spec.ts`: every origin in the converter policy is the site's own.
+
+HSTS comes from Vercel.
 
 ## Third-party scripts and file privacy
 
-**Open concern, BLOCKED: this needs an architecture decision.**
+**Resolved by architecture (option 2 below), December 2026.**
 
-- In production, the AdSense script (and Google's consent script, once configured) runs in the **same page and origin** as the converter.
-- Any script in a page can, in principle, read what the page can: the file inputs, object URLs and the rendered previews.
-- Nothing suggests Google's ad code does this. But it can't be technically ruled out, so the site must not claim that "third-party scripts cannot access your files".
-- The current privacy and security pages say files are processed in the browser and never uploaded by Convero, which is true. Keep them that way.
+- The converter (the whole workspace: file inputs, previews, results, engines) runs from its own origin, `app.convero.online`, inside a cross-origin iframe on each tool page, the home page, format hubs and `/convert`. It looks identical.
+- Ads (AdSense, Google's consent message) and measurement (GoatCounter pixels, Sentry reports, Google Ads tags when enabled) load only on the site origin. The browser's same-origin policy stops their code from reading the iframe's document, memory, object URLs or storage.
+- The converter loads no third-party code and its CSP forbids connections to any other host.
+- Page and converter talk only by `postMessage`, with a fixed set of small messages (`src/lib/embed.ts`): height, whether work is in progress, link navigation to a site path, drag state, dialog state, and analytics events and error reports already reduced to allowlisted fields. Both sides check the sender's window and origin. A test sends a file with a distinctive name and checks that no message reaching the page contains it.
+- Moving files between tools ("Continue with", format switcher): files are written to IndexedDB on the converter's origin, read and deleted by the next tool page, and swept after two minutes. The page only sees a random 16-character id. The privacy and cookie policies say so.
+- The site never serves `/embed` when the app origin is configured (redirect), and the app origin serves nothing but the converter (redirects to the site).
 
-Options, from cheapest to strongest:
+Earlier options considered: ads off tool pages only (weaker: the script still ran with the converter on other pages); a same-origin sandboxed iframe (blocks downloads). Remaining limits:
 
-1. **Keep ads off tool pages** (already possible with `NEXT_PUBLIC_ADSENSE_SCRIPT=auto` and placement rules) and show ads only on home and content pages. With `auto`, the script loads only on pages that render an ad unit. The default `head` mode loads it on every page, which was chosen for the AdSense review.
-2. **A separate origin for processing:** serve the workspace from, for example, `app.yourdomain` with no third-party scripts, and keep ads on the main site. This is strong isolation at no extra cost on Vercel, but it is real engineering work (handoff, shared UI).
-3. **A sandboxed iframe for the workspace:** a cross-origin iframe without third-party scripts, embedded in the tool pages. It is similar in strength to option 2, and harder for downloads and drag and drop.
-
-Recommendation: after AdSense approval, switch to `NEXT_PUBLIC_ADSENSE_SCRIPT=auto` and keep Auto ads off. Then consider option 2 once traffic justifies it.
+- Previews and local development have no app origin, so the converter is served from the site origin in the same iframe. Production must have `NEXT_PUBLIC_APP_ORIGIN` set.
+- Paste from the clipboard works when the converter has focus (click it first). The page cannot forward pasted files without handling them itself, which would defeat the isolation.
+- Browser extensions with permission to read all sites can still read both origins. This is stated on the security page.
 
 ## Analytics
 

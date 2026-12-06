@@ -12,7 +12,7 @@ import {
 import { ToolGrid, YourTools } from "@/components/ToolGrid";
 import { AdSlot } from "@/components/AdSlot";
 import { FileIcon, CATEGORY_FORMAT } from "@/components/FileIcon";
-import { Workspace } from "@/components/workspace/Workspace";
+import { EmbeddedWorkspace } from "@/components/EmbeddedWorkspace";
 import { HeroConversionAnimation } from "@/components/hero/HeroConversionAnimation";
 import { CATEGORIES } from "@/lib/formats";
 import { organizationLd, websiteLd } from "@/lib/schema";
@@ -80,7 +80,7 @@ export default function Home() {
           </div>
           <HeroConversionAnimation className="mt-8 [grid-area:anim] lg:mt-0 lg:self-center" />
           <div id="converter" className="mt-6 min-w-0 [grid-area:upload] lg:mt-8">
-            <Workspace />
+            <EmbeddedWorkspace title="File converter" />
           </div>
           <div className="mt-4 [grid-area:trust]">
             <HeroTrust />

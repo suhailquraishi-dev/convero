@@ -192,6 +192,37 @@ body {
   line-height: 1.5;
 }
 
+/*
+ * The converter iframe (app/embed, lib/embed.ts). It sits on the page's own background, sizes to
+ * its content, and places fixed layers (dialogs, sheets, notices, the drop overlay) in the part
+ * of the iframe the visitor can see, which the page reports as --vv-top, --vv-height, --vv-bottom.
+ */
+html:has(#embed-root),
+html:has(#embed-root) body {
+  background: transparent;
+  min-height: 0;
+}
+html:has(#embed-root) body > a[href="#main"] {
+  display: none;
+}
+html:has(#embed-root) .vv-cover {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--vv-height, 100%);
+}
+html:has(#embed-root) .vv-toasts {
+  bottom: calc(var(--vv-bottom, 0px) + 1rem);
+}
+html:has(#embed-root) .vv-max-90 {
+  max-height: calc(var(--vv-height, 100dvh) * 0.9);
+}
+@media (width < 40rem) {
+  html:has(#embed-root) .vv-sheet {
+    bottom: var(--vv-bottom, 0px);
+    max-height: calc(var(--vv-height, 100dvh) * 0.8);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;

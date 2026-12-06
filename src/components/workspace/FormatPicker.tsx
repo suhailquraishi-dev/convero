@@ -6,6 +6,8 @@ import { FORMATS } from "@/lib/formats";
 import type { Tool } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
+import { isEmbedded } from "@/lib/embed";
+import { useEmbedModal } from "./useEmbedModal";
 
 const RECENT_KEY = "convero:recent-picks";
 
@@ -111,6 +113,10 @@ export function FormatPicker({
     if (focus) triggerRef.current?.focus();
   };
 
+  // On phones the picker is a bottom sheet: inside the converter iframe the page dims around it.
+  const sheet = open && typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px)").matches;
+  useEmbedModal(sheet ? "sheet" : null, () => close(false));
+
   const pick = (t: Tool) => {
     pushPick(t.slug);
     onChange(t.slug);
@@ -128,7 +134,13 @@ export function FormatPicker({
         close(false);
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    // A click on the page around the converter iframe never reaches this document.
+    const onBlur = () => isEmbedded() && close(false);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("blur", onBlur);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -245,7 +257,7 @@ export function FormatPicker({
       {open && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-ink/40 animate-fade-in sm:hidden"
+            className="vv-cover fixed inset-0 z-40 bg-ink/40 animate-fade-in sm:hidden"
             aria-hidden="true"
           />
           <div
@@ -259,7 +271,7 @@ export function FormatPicker({
             }
             className={cn(
               "z-50 flex flex-col overflow-hidden bg-surface shadow-pop",
-              "fixed inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl animate-sheet-in",
+              "vv-sheet fixed inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl animate-sheet-in",
               "sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+6px)] sm:max-h-[min(420px,60vh)] sm:w-80 sm:rounded-lg sm:border sm:border-line sm:animate-pop-in",
             )}
           >

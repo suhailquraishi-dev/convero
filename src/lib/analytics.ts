@@ -5,6 +5,8 @@
  * "png-to-jpg" or "webp". File names, contents, paths and exact sizes are never accepted:
  * sizes go out as coarse ranges.
  */
+import { isEmbedded, toParent } from "./embed";
+
 export type EventName =
   | "tool_viewed"
   | "file_picker_opened"
@@ -78,8 +80,11 @@ export function safeProps(props: EventProps): EventProps {
 }
 
 export function track(name: EventName, props: EventProps = {}) {
-  if (!ANALYTICS_PROVIDER || typeof window === "undefined" || !window.converoAnalytics) return;
+  if (!ANALYTICS_PROVIDER || typeof window === "undefined") return;
   if (!ANALYTICS_EVENTS.includes(name)) return;
+  // The converter iframe never contacts an analytics host: it passes the cleaned event to the page.
+  if (isEmbedded()) return toParent({ t: "track", name, props: safeProps(props) });
+  if (!window.converoAnalytics) return;
   try {
     window.converoAnalytics(name, safeProps(props));
   } catch {

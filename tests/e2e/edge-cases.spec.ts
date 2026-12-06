@@ -4,15 +4,15 @@
  */
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
-import { addFiles, fixture, guard, imageSize, magic, runAndDownload, sample } from "./helpers";
+import { addFiles, converter, fixture, guard, imageSize, magic, runAndDownload, sample } from "./helpers";
 
 test("corrupt PNG fails with a clear message", async ({ page }) => {
   await guard(page);
   await page.goto("/png-to-jpg");
   await addFiles(page, [fixture("corrupt.png")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText(/could not be decoded|not really an image/i).first()).toBeVisible();
-  await expect(page.getByText("Failed").first()).toBeVisible();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText(/could not be decoded|not really an image/i).first()).toBeVisible();
+  await expect(converter(page).getByText("Failed").first()).toBeVisible();
 });
 
 test("a JPEG named .png is detected by its content and still converts", async ({ page }) => {
@@ -28,23 +28,23 @@ test("a file the tool cannot take is marked, not converted", async ({ page }) =>
   await guard(page);
   await page.goto("/png-to-jpg");
   await addFiles(page, [sample("convero-sample-tone.mp3")]);
-  await expect(page.getByText(/Not supported|isn.t a PNG|not a PNG/i).first()).toBeVisible();
+  await expect(converter(page).getByText(/Not supported|isn.t a PNG|not a PNG/i).first()).toBeVisible();
 });
 
 test("password-protected PDF explains what to do", async ({ page }) => {
   await guard(page);
   await page.goto("/merge-pdf");
   await addFiles(page, [fixture("encrypted.pdf"), sample("convero-sample-document-2.pdf")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText(/password protected/i).first()).toBeVisible();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText(/password protected/i).first()).toBeVisible();
 });
 
 test("corrupt PDF fails cleanly", async ({ page }) => {
   const g = await guard(page);
   await page.goto("/split-pdf");
   await addFiles(page, [fixture("corrupt.pdf")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText("Failed").first()).toBeVisible();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText("Failed").first()).toBeVisible();
   expect(g.errors).toEqual([]);
 });
 
@@ -73,7 +73,7 @@ test("animated GIF: only the first frame is kept, and the result says so", async
   await page.goto("/gif-to-png");
   await addFiles(page, [sample("convero-sample-animation.gif")]);
   await runAndDownload(page);
-  await expect(page.getByText(/Only the first frame/i)).toBeVisible();
+  await expect(converter(page).getByText(/Only the first frame/i)).toBeVisible();
 });
 
 test("target size that is reached is reported, and the file really fits", async ({ page }) => {
@@ -82,38 +82,38 @@ test("target size that is reached is reported, and the file really fits", async 
   // The preset is stated before a file is chosen, and editable once one is.
   await expect(page.getByText("The target is 20 KB.")).toBeVisible();
   await addFiles(page, [sample("convero-sample-photo.jpg")]);
-  await expect(page.getByLabel("Target size")).toHaveValue("20");
+  await expect(converter(page).getByLabel("Target size")).toHaveValue("20");
   const out = await runAndDownload(page);
   expect(out.buf.length).toBeLessThanOrEqual(20 * 1024);
-  await expect(page.getByText(/Target of 20(\.0+)? KB reached/)).toBeVisible();
-  await expect(page.getByText("Done").first()).toBeVisible();
+  await expect(converter(page).getByText(/Target of 20(\.0+)? KB reached/)).toBeVisible();
+  await expect(converter(page).getByText("Done").first()).toBeVisible();
 });
 
 test("an impossible target is never shown as a success", async ({ page }) => {
   await guard(page);
   await page.goto("/compress-image?targetKB=5&format=png");
   await addFiles(page, [sample("convero-sample-photo.jpg")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText("Over target").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/over the 5(\.0+)? KB target|could not be reached/i).first()).toBeVisible();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText("Over target").first()).toBeVisible({ timeout: 30_000 });
+  await expect(converter(page).getByText(/over the 5(\.0+)? KB target|could not be reached/i).first()).toBeVisible();
 });
 
 test("a resize too large for a browser is refused with a message", async ({ page }) => {
   await guard(page);
   await page.goto("/resize-image?resize=dimensions&width=16000&height=16000&fit=stretch");
   await addFiles(page, [sample("convero-sample-graphic.png")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText(/more than a browser can safely handle/i).first()).toBeVisible();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText(/more than a browser can safely handle/i).first()).toBeVisible();
 });
 
 test("mixed batch: one bad file fails, the rest convert", async ({ page }) => {
   await guard(page);
   await page.goto("/convert-to-jpg");
   await addFiles(page, [sample("convero-sample-graphic.png"), fixture("corrupt.png"), sample("convero-sample-graphic.webp")]);
-  await expect(page.getByTestId("run")).toHaveText(/Convert 3 files to JPG/);
-  await page.getByTestId("run").click();
-  await expect(page.getByText("Failed")).toHaveCount(1, { timeout: 30_000 });
-  await expect(page.getByTestId("download-result")).toHaveCount(2);
+  await expect(converter(page).getByTestId("run")).toHaveText(/Convert 3 files to JPG/);
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText("Failed")).toHaveCount(1, { timeout: 30_000 });
+  await expect(converter(page).getByTestId("download-result")).toHaveCount(2);
 });
 
 test("repeated conversions give the same result", async ({ page }) => {
@@ -121,9 +121,9 @@ test("repeated conversions give the same result", async ({ page }) => {
   await page.goto("/png-to-webp");
   await addFiles(page, [sample("convero-sample-graphic.png")]);
   const a = await runAndDownload(page);
-  await page.getByRole("button", { name: /Convert to WebP again/ }).first().click();
-  await expect(page.getByText("Done").first()).toBeVisible();
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-result").first().click()]);
+  await converter(page).getByRole("button", { name: /Convert to WebP again/ }).first().click();
+  await expect(converter(page).getByText("Done").first()).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), converter(page).getByTestId("download-result").first().click()]);
   const b = fs.readFileSync((await dl.path())!);
   expect(b.length).toBe(a.buf.length);
 });
@@ -132,19 +132,19 @@ test("cancelling a running job stops it", async ({ page }) => {
   await guard(page);
   await page.goto("/pdf-to-png?dpi=300");
   await addFiles(page, [sample("convero-sample-document-1.pdf")]);
-  await page.getByTestId("run").click();
-  await page.getByRole("button", { name: /^Cancel/ }).first().click({ timeout: 5_000 });
-  await expect(page.getByText("Cancelled").first()).toBeVisible();
-  await expect(page.getByTestId("download-result")).toHaveCount(0);
+  await converter(page).getByTestId("run").click();
+  await converter(page).getByRole("button", { name: /^Cancel/ }).first().click({ timeout: 5_000 });
+  await expect(converter(page).getByText("Cancelled").first()).toBeVisible();
+  await expect(converter(page).getByTestId("download-result")).toHaveCount(0);
 });
 
 test("archive paths are made safe", async ({ page }) => {
   await guard(page);
   await page.goto("/extract-zip");
   await addFiles(page, [fixture("zip-slip.zip")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByTestId("download-result").first()).toBeVisible();
-  const text = await page.locator("main").innerText();
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByTestId("download-result").first()).toBeVisible();
+  const text = await converter(page).locator("body").innerText();
   expect(text).not.toContain("..");
   expect(text).toContain("evil.txt");
 });
@@ -153,8 +153,8 @@ test("an archive that expands past the limit is refused", async ({ page }) => {
   await guard(page);
   await page.goto("/extract-zip");
   await addFiles(page, [fixture("zip-bomb.zip")]);
-  await page.getByTestId("run").click();
-  await expect(page.getByText(/too much to unpack safely/i).first()).toBeVisible({ timeout: 45_000 });
+  await converter(page).getByTestId("run").click();
+  await expect(converter(page).getByText(/too much to unpack safely/i).first()).toBeVisible({ timeout: 45_000 });
 });
 
 test("corrupt ZIP, corrupt MP3 and a video without sound fail with messages", async ({ page }) => {
@@ -167,8 +167,8 @@ test("corrupt ZIP, corrupt MP3 and a video without sound fail with messages", as
   ] as const) {
     await page.goto(`/${slug}`);
     await addFiles(page, [fixture(file)]);
-    await page.getByTestId("run").click();
-    await expect(page.getByText(msg).first()).toBeVisible();
+    await converter(page).getByTestId("run").click();
+    await expect(converter(page).getByText(msg).first()).toBeVisible();
   }
 });
 
@@ -222,8 +222,8 @@ test("invalid shared settings are ignored", async ({ page }) => {
   await guard(page);
   await page.goto("/resize-image?resize=dimensions&width=-5&height=abc&fit=evil&quality=999");
   await addFiles(page, [sample("convero-sample-graphic.png")]);
-  await expect(page.getByLabel("Width", { exact: true })).toHaveValue("1280");
-  await expect(page.getByLabel("Fit", { exact: true })).toHaveValue("contain");
+  await expect(converter(page).getByLabel("Width", { exact: true })).toHaveValue("1280");
+  await expect(converter(page).getByLabel("Fit", { exact: true })).toHaveValue("contain");
   await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", /\/resize-image$/);
 });
 
@@ -241,7 +241,7 @@ test("keyboard: search opens with Ctrl+K and Enter opens a preset", async ({ pag
 test("keyboard: the file picker button is reachable and labelled", async ({ page }) => {
   await guard(page);
   await page.goto("/png-to-jpg");
-  const choose = page.getByRole("button", { name: /choose|select|browse/i }).first();
+  const choose = converter(page).getByRole("button", { name: /choose|select|browse/i }).first();
   await choose.focus();
   await expect(choose).toBeFocused();
 });
