@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -46,15 +46,23 @@ export async function addFiles(page: Page, files: string[] | { name: string; mim
   await converter(page).locator('input[type="file"]').first().setInputFiles(files as never);
 }
 
+/**
+ * WebKit does not scroll the page for an element inside a cross-origin frame, so the sticky
+ * header can cover it: bring it to the middle of the window first, as a visitor would.
+ */
+export async function reveal(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
+  const box = await target.boundingBox();
+  if (box) await page.evaluate((y) => window.scrollBy(0, y - window.innerHeight / 2), box.y);
+  return target;
+}
+
 /** Clicks the run button, waits for the first result and downloads it. */
 export async function runAndDownload(page: Page) {
   await converter(page).getByTestId("run").click();
   const dl = converter(page).getByTestId("download-result").first();
   await expect(dl).toBeVisible({ timeout: 45_000 });
-  // WebKit does not scroll the page for an element inside a cross-origin frame, so the sticky
-  // header can cover it: bring it to the middle of the window first, as a visitor would.
-  const box = await dl.boundingBox();
-  if (box) await page.evaluate((y) => window.scrollBy(0, y - window.innerHeight / 2), box.y);
+  await reveal(page, dl);
   const [download] = await Promise.all([page.waitForEvent("download"), dl.click()]);
   const file = await download.path();
   return { name: download.suggestedFilename(), buf: fs.readFileSync(file!) };

@@ -143,6 +143,21 @@ for (const tool of AVAILABLE_TOOLS) {
     test.skip(browserName === "webkit" && tool.inputs.length === 1 && ["ogg"].includes(tool.inputs[0]), "Safari cannot decode Ogg Vorbis");
     const g = await guard(page);
     await page.goto(`/${tool.slug}`);
+    // Playwright's WebKit build has no AAC decoder (Apple's Safari does), though it claims one.
+    // Skip only when this browser really cannot decode the sample, so real Safari still runs it.
+    const aacSample = inputs.find((f) => /\.(mov|m4a|mp4|aac)$/.test(f));
+    if (aacSample) {
+      const bytes = [...fs.readFileSync(sample(aacSample))];
+      const decodes = await page.evaluate(async (b) => {
+        try {
+          await new AudioContext().decodeAudioData(new Uint8Array(b).buffer);
+          return true;
+        } catch {
+          return false;
+        }
+      }, bytes);
+      test.skip(!decodes, "this browser build cannot decode AAC audio");
+    }
     await addFiles(page, inputs.map(sample));
     await expect(converter(page).getByTestId("run")).toBeEnabled();
     const out = await runAndDownload(page);

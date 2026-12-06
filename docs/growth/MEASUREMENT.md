@@ -55,6 +55,17 @@ Off until both variables are set. When on, the Google tag loads on the site's pa
 5. Check with Google Tag Assistant on `https://convero.online/jpg-to-png?gclid=test`: one `conversion` hit after converting and downloading, none before.
 6. Campaigns stay paused until you approve a budget.
 
+## Automated end-to-end check
+
+`npm run test:ads` builds the site as production would be, with test IDs (`AW-123456789`), and runs `tests/e2e/google-ads.spec.ts` in Chromium. Google's tag and GoatCounter are replaced by empty responses, so nothing is sent to either. It checks:
+
+- Consent defaults (EEA, UK, Switzerland fully denied, 32 regions, `wait_for_update`), redaction and `allow_ad_personalization_signals: false` are set before the tag is configured and before Google's script arrives.
+- No conversion on landing, on adding a file or on converting; exactly one after the download; none for a second download in the same visit. The conversion carries only `send_to`.
+- The funnel is attributed to `google-ads` with each step once, and no file name or click id is sent anywhere.
+- The converter frame never has the tag; a browser marked at `/internal` loads nothing.
+
+What it cannot check: that Google records the conversion and shows the consent message in the EEA. Those need the real IDs and the Tag Assistant step above.
+
 ## Checking it yourself
 
 - `/internal` shows whether this browser is counted and why not.
