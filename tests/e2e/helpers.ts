@@ -51,6 +51,10 @@ export async function runAndDownload(page: Page) {
   await converter(page).getByTestId("run").click();
   const dl = converter(page).getByTestId("download-result").first();
   await expect(dl).toBeVisible({ timeout: 45_000 });
+  // WebKit does not scroll the page for an element inside a cross-origin frame, so the sticky
+  // header can cover it: bring it to the middle of the window first, as a visitor would.
+  const box = await dl.boundingBox();
+  if (box) await page.evaluate((y) => window.scrollBy(0, y - window.innerHeight / 2), box.y);
   const [download] = await Promise.all([page.waitForEvent("download"), dl.click()]);
   const file = await download.path();
   return { name: download.suggestedFilename(), buf: fs.readFileSync(file!) };
