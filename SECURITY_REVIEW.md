@@ -64,7 +64,7 @@ Site pages (everything except `/embed`):
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | camera, microphone, geolocation, USB, serial and HID all disabled |
-| `Content-Security-Policy` | `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests` |
+| `Content-Security-Policy` | `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests` (the last directive only when the site is served over https) |
 
 Site pages carry AdSense and measurement, which load from many Google hosts that change over time, so their policy does not list script hosts. A wrong list would break ads or consent without warning. Files are not handled on these pages any more (see below), so this is no longer a file-privacy risk.
 

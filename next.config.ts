@@ -34,7 +34,12 @@ const BASELINE = [
  * Site pages carry ads and measurement, which load from many Google hosts, so their policy limits
  * framing, plugins, base URLs and form targets but not script hosts. See SECURITY_REVIEW.md.
  */
-const SITE_CSP = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests";
+const SITE_CSP = [
+  "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  // Only on an https site. On a local http build Safari would also upgrade the http converter
+  // frame (Chrome exempts loopback addresses), and it would never load.
+  ...(SITE_ORIGIN?.startsWith("https:") ? ["upgrade-insecure-requests"] : []),
+].join("; ");
 
 /**
  * The converter (/embed) handles files, so it may load and contact its own origin only: no
