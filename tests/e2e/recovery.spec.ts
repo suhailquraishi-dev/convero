@@ -8,9 +8,12 @@ test("a converter that does not load offers a reload, which brings it back", asy
   let blocked = true;
   await page.route(/\/embed(\/|\?|$)/, (route) => (blocked ? route.abort() : route.continue()));
   await page.goto("/png-to-jpg");
-  await page.clock.fastForward(16_000);
   const notice = page.getByTestId("converter-trouble");
-  await expect(notice).toContainText("did not load");
+  // The timer starts once the page is interactive, which can come after the load event.
+  await expect(async () => {
+    await page.clock.fastForward(16_000);
+    await expect(notice).toContainText("did not load", { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   blocked = false;
   await notice.getByRole("button", { name: "Reload converter" }).click();
   await page.clock.fastForward(1_000);
