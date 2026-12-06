@@ -22,7 +22,8 @@ test.describe("http", () => {
     expect(csp).toContain("form-action 'none'");
     expect(csp).toMatch(/frame-ancestors 'self' https?:\/\/[^ ;]+/);
     // No third-party host anywhere in the converter's policy.
-    expect(csp.match(/https?:\/\/[^ ;]+/g)?.every((o) => o === new URL(page.url()).origin)).toBe(true);
+    // (With one origin, as in previews, the policy names no host at all.)
+    expect((csp.match(/https?:\/\/[^ ;]+/g) ?? []).every((o) => o === new URL(page.url()).origin)).toBe(true);
     expect(res.headers()["x-robots-tag"]).toContain("noindex");
     const html = await res.text();
     expect(html).not.toMatch(/googlesyndication|googletagmanager|goatcounter|sentry/i);
