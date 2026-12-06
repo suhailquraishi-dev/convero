@@ -8,13 +8,22 @@ Not available. The site is new: Search Console's Core Web Vitals report says "Pr
 
 ## Lab data
 
-| Tool | Result |
-|---|---|
-| PageSpeed Insights API (no key) | BLOCKED: "Quota exceeded for quota metric 'Queries' and limit 'Queries per day'". The keyless API shares a daily quota. |
-| PageSpeed Insights web page | BLOCKED during this session: the analysis did not finish in the browser pane. |
-| Lighthouse CLI | Not run: installing it was not permitted in this session. |
+PageSpeed Insights web page, mobile (emulated Moto G Power, slow 4G, Lighthouse 13.6.0), production at commit `671dfac`, 6 December 2026, 11:11 to 11:20 IST:
 
-Owner action: open https://pagespeed.web.dev/ and test `/`, `/jpg-to-png`, `/compress-image-to-100kb`, `/merge-pdf`, `/tools/image` and `/guides/jpg-vs-png` on mobile; record LCP, INP (or TBT in lab), CLS in the weekly report. Targets at the 75th percentile: LCP 2.5 s or less, INP 200 ms or less, CLS 0.1 or less.
+| Page | Performance | Accessibility | Best Practices | SEO | FCP | LCP | TBT | CLS | Speed Index |
+|---|---|---|---|---|---|---|---|---|---|
+| `/` | 98 | 100 | 100 | 100 | 0.9 s | 0.9 s | 150 ms | 0 | 2.1 s |
+| `/jpg-to-png` | 100 | 100 | 100 | 100 | 0.9 s | 0.9 s | 10 ms | 0 | 2.0 s |
+| `/compress-image-to-100kb` | 99 | 100 | 100 | 100 | 0.9 s | 0.9 s | 120 ms | 0 | 1.9 s |
+| `/merge-pdf` | 100 | 100 | 100 | 100 | 0.9 s | 0.9 s | 10 ms | 0 | 1.8 s |
+| `/tools/image` | 100 | 100 | 100 | 100 | 0.9 s | 0.9 s | 50 ms | 0 | 1.9 s |
+| `/guides/jpg-vs-png` | 99 | 100 | 100 | 100 | 0.9 s | 0.9 s | 110 ms | 0 | 1.9 s |
+
+Notes:
+- The first run on `/` scored 52 (FCP and LCP 3.8 s, CLS 1.0 on `body`). A rerun minutes later scored 98 with CLS 0, and a real mobile-sized Chrome load showed no layout shift. Treated as a one-off cold run; rerun `/` if it appears again.
+- Recurring suggestions: about 216 KiB of unused JavaScript on first load, and about 14 KiB of legacy JavaScript. Worth trimming later; not urgent at these scores.
+- The keyless PageSpeed Insights API was over its shared daily quota, so the web page was used. Lighthouse CLI was not run.
+- These are lab numbers. Field data (real users) is not available yet; check Search Console, Core Web Vitals, once traffic builds. Targets at the 75th percentile: LCP 2.5 s or less, INP 200 ms or less, CLS 0.1 or less.
 
 ## Measured transfer sizes (Brotli, production, 6 Dec 2026)
 
