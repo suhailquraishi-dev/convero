@@ -9,6 +9,7 @@ import { FavouriteButton } from "@/components/FavouriteButton";
 import { AdSlot } from "@/components/AdSlot";
 import { PairSwitcher } from "@/components/PairSwitcher";
 import { EmbeddedWorkspace } from "@/components/EmbeddedWorkspace";
+import { ShareButton } from "@/components/ShareButton";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { getTool, pairTools, Tool, toolHeading, toolIconFormat } from "@/lib/registry";
 import { FORMAT_FACTS, toolLimitations, toolUseCases } from "@/lib/format-facts";
@@ -166,7 +167,12 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
         crumbs={crumbs}
         title={heading}
         description={preset?.description ?? tool.description}
-        aside={<FavouriteButton slug={tool.slug} title={tool.title} variant="button" />}
+        aside={
+          <div className="flex items-center gap-1">
+            <ShareButton path={path} title={heading} tool={tool.slug} />
+            <FavouriteButton slug={tool.slug} title={tool.title} variant="button" />
+          </div>
+        }
       >
         {current && <PairSwitcher pairs={pairs} current={current} labels={labels} />}
       </PageIntro>
