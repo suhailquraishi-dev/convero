@@ -34,6 +34,7 @@ export function EmbedShell() {
 
     const html = document.documentElement;
     const off = onParentMessage((m) => {
+      if (m.t === "ping") toParent({ t: "pong" });
       if (m.t === "init") {
         last = 0;
         measure();

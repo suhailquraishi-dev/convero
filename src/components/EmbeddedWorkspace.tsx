@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCommandPalette } from "./CommandPalette";
 import { track, type EventName, type EventProps } from "@/lib/analytics";
 import { APP_ORIGIN, embedSrc, MARK, safePath, type FromEmbed, type ToEmbed } from "@/lib/embed";
-import { reportFromEmbed } from "@/lib/monitoring";
+import { report, reportFromEmbed } from "@/lib/monitoring";
+import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,6 +18,12 @@ import { cn } from "@/lib/utils";
  * Space kept for the converter until it reports its height, so the page does not jump while it
  * loads. Measured from the empty converter at 320 to 1440 px wide (iframe padding included).
  */
+/** No first message by then: the converter did not load (offline, blocked, or too little memory). */
+const LOAD_TIMEOUT_MS = 15_000;
+/** No answer to pings for this long: the converter crashed or is frozen. Long, so heavy work on its main thread is not mistaken for a crash. */
+const STUCK_AFTER_MS = 30_000;
+const PING_EVERY_MS = 5_000;
+
 const START_HEIGHT = {
   universal: "h-[345px] md:h-[329px] lg:h-[226px]",
   tool: "h-[375px] md:h-[379px] lg:h-[226px]",
@@ -32,6 +39,11 @@ export function EmbeddedWorkspace({ slug, title, kind = "universal" }: { slug?: 
   const [modal, setModal] = useState<"dialog" | "sheet" | null>(null);
   const work = useRef({ active: false, busy: false, unsaved: false });
   const lastDrag = useRef(0);
+  // Recovery: a fresh iframe (new key) when the converter failed to load or stopped answering.
+  const [generation, setGeneration] = useState(0);
+  const [trouble, setTrouble] = useState<"load" | "stuck" | null>(null);
+  const ready = useRef(false);
+  const lastSeen = useRef(0);
 
   const post = useCallback((m: ToEmbed) => {
     frame.current?.contentWindow?.postMessage({ mark: MARK, ...m }, APP_ORIGIN || location.origin);
@@ -68,9 +80,14 @@ export function EmbeddedWorkspace({ slug, title, kind = "universal" }: { slug?: 
       if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== appOrigin) return;
       const m = e.data as FromEmbed & { mark?: string };
       if (!m || typeof m !== "object" || m.mark !== MARK) return;
+      lastSeen.current = Date.now();
+      ready.current = true;
+      setTrouble(null);
       switch (m.t) {
         case "ready":
           init();
+          break;
+        case "pong":
           break;
         case "height":
           if (typeof m.h === "number" && m.h > 0 && m.h < 50_000) setHeight(Math.ceil(m.h));
@@ -109,6 +126,41 @@ export function EmbeddedWorkspace({ slug, title, kind = "universal" }: { slug?: 
     init();
     return () => window.removeEventListener("message", onMessage);
   }, [post, sendViewport, confirmLeave, router, palette]);
+
+  // Load timeout and heartbeat. Hidden tabs throttle timers, so the clock restarts when the tab is shown.
+  useEffect(() => {
+    ready.current = false;
+    lastSeen.current = Date.now();
+    const loadTimer = setTimeout(() => {
+      if (ready.current) return;
+      setTrouble("load");
+      report("engine_load_failed", undefined, { tool: "converter-frame" });
+    }, LOAD_TIMEOUT_MS);
+    const beat = setInterval(() => {
+      if (document.hidden || !ready.current) return;
+      post({ t: "ping" });
+      if (Date.now() - lastSeen.current > STUCK_AFTER_MS) setTrouble("stuck");
+    }, PING_EVERY_MS);
+    const onVisible = () => {
+      if (!document.hidden) lastSeen.current = Date.now();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(loadTimer);
+      clearInterval(beat);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [generation, post]);
+
+  const reloadConverter = useCallback(() => {
+    work.current = { active: false, busy: false, unsaved: false };
+    window.dispatchEvent(new CustomEvent("convero:workspace", { detail: { active: false } }));
+    setModal(null);
+    setLifted(false);
+    setHeight(null);
+    setTrouble(null);
+    setGeneration((g) => g + 1);
+  }, []);
 
   // Keep the converter told where the window is.
   useEffect(() => {
@@ -226,12 +278,32 @@ export function EmbeddedWorkspace({ slug, title, kind = "universal" }: { slug?: 
         data-converter=""
       >
         <iframe
+          key={generation}
           ref={frame}
           src={embedSrc(slug)}
           title={title}
           allow="clipboard-write"
           className={cn("block w-full border-0 bg-transparent", lifted ? "fixed inset-0 z-[70] h-full" : "absolute inset-0 h-full")}
         />
+        {trouble && (
+          <div
+            role="alert"
+            data-testid="converter-trouble"
+            className={cn(
+              "absolute inset-x-3 z-10 flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-4 text-meta text-fg shadow-pop sm:flex-row sm:items-center",
+              trouble === "load" ? "top-1" : "bottom-6",
+            )}
+          >
+            <p className="flex-1">
+              {trouble === "load"
+                ? "The converter did not load. Check your connection, then reload it."
+                : "The converter is not responding. A very large file may still be working; if it stays stuck, reload it. Files in it will need to be added again."}
+            </p>
+            <Button variant="primary" size="sm" onClick={reloadConverter}>
+              Reload converter
+            </Button>
+          </div>
+        )}
       </div>
       {lifted && <div aria-hidden="true" className="fixed inset-0 z-[69] backdrop-blur-sm" />}
       {modal && (
