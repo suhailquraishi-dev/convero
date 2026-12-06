@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageIntro, PageShell } from "@/components/Hero";
 import { Roadmap, ToolDirectory } from "@/components/ToolDirectory";
+import { JsonLd } from "@/components/JsonLd";
 import { LIVE_CATEGORIES, toolsForCategory } from "@/lib/registry";
+import { breadcrumbLd } from "@/lib/schema";
 
 export const dynamicParams = false;
 
@@ -34,6 +36,7 @@ export default async function CategoryPage({ params }: PageProps<"/tools/[catego
         <ToolDirectory only={c.id} headingLevel={2} />
         <Roadmap only={c.id} />
       </div>
+      <JsonLd data={breadcrumbLd([{ name: "All tools", path: "/tools" }, { name: `${c.label} tools`, path: `/tools/${c.id}` }])} />
     </PageShell>
   );
 }

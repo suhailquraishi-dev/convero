@@ -15,6 +15,8 @@ import { FileIcon, CATEGORY_FORMAT } from "@/components/FileIcon";
 import { Workspace } from "@/components/workspace/Workspace";
 import { HeroConversionAnimation } from "@/components/hero/HeroConversionAnimation";
 import { CATEGORIES } from "@/lib/formats";
+import { organizationLd, websiteLd } from "@/lib/schema";
+import { SITE_URL } from "@/lib/site";
 import {
   AVAILABLE_TOOLS,
   getTool,
@@ -51,14 +53,15 @@ export default function Home() {
     count: toolsForCategory(c.id).filter((t) => t.status === "available")
       .length,
   })).filter((c) => c.count > 0);
+  // One graph: who runs the site, the site itself, and the questions answered on this page.
   const faqJsonLd = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
+    "@graph": [organizationLd(), websiteLd(), { "@type": "FAQPage", "@id": `${SITE_URL}/#faq`,
     mainEntity: HOME_FAQ.map((f) => ({
       "@type": "Question",
       name: f.q,
       acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
+    })) }],
   };
   return (
     <PageShell>

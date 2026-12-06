@@ -21,6 +21,7 @@ export function Footer() {
         <FooterCol
           title="Convero"
           links={[
+            { href: "/guides", label: "Guides" },
             { href: "/help", label: "Help" },
             ...LEGAL_PAGES.filter((p) => p.href === "/about" || p.href === "/contact"),
           ]}

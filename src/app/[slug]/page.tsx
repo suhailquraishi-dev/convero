@@ -16,6 +16,9 @@ import { getHub, getPreset, HUBS, presetTool, PRESETS, type Hub, type Preset } f
 import { relatedGroups } from "@/lib/related";
 import { SLUG_PAGES } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
+import { breadcrumbLd, ORG_ID } from "@/lib/schema";
+import { guidesForTool } from "@/lib/guides";
+import { JsonLd as Ld } from "@/components/JsonLd";
 
 export const dynamicParams = false;
 
@@ -25,10 +28,16 @@ export function generateStaticParams() {
 
 const label = (f: string) => FORMATS[f]?.label ?? f.toUpperCase();
 
-/** Search snippet: names JPEG alongside JPG, and states only what is true of every tool here. */
+/**
+ * Search snippet: names JPEG alongside JPG, and states only what is true of every tool here.
+ * Whole sentences are kept while the snippet stays within about 160 characters, so it is not cut off.
+ */
 function metaDescription(text: string) {
-  const withJpeg = text.replace(/\bJPG\b/, "JPG (JPEG)");
-  return `${withJpeg} No uploads or sign-up.`;
+  const suffix = " No uploads or sign-up.";
+  const sentences = text.replace(/\bJPG\b/, "JPG (JPEG)").match(/[^.]+\.(\s|$)/g) ?? [text];
+  let out = sentences[0].trim();
+  for (const s of sentences.slice(1)) if ((out + " " + s.trim() + suffix).length <= 160) out += " " + s.trim();
+  return out + suffix;
 }
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
@@ -83,17 +92,6 @@ function faq(tool: Tool) {
   return list;
 }
 
-function breadcrumbLd(items: { name: string; path: string }[]) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, name: it.name, item: `${SITE_URL}${it.path}` })),
-  };
-}
-
-function Ld({ data }: { data: object }) {
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
-}
 
 /** Compact, crawlable links to other tools. */
 function LinkList({ tools }: { tools: Tool[] }) {
@@ -144,6 +142,7 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
   const labels = Object.fromEntries(pairs.flatMap((p) => [p.from, p.to]).map((f) => [f, label(f)]));
   const hubLinks = HUBS.filter((h) => formats.includes(h.format));
   // Presets of this tool: the others on a preset page, all of them on the base tool's own page.
+  const guides = guidesForTool(preset?.slug ?? tool.slug).concat(preset ? guidesForTool(tool.slug) : []).filter((g, i, a) => a.indexOf(g) === i);
   const siblings = PRESETS.filter((p) => p.base === (preset?.base ?? tool.slug) && p.slug !== preset?.slug);
 
   const crumbs = [
@@ -232,6 +231,21 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
           </section>
         ))}
 
+        {guides.length > 0 && (
+          <section aria-labelledby="guides">
+            <SectionHeading id="guides" title="Guides" />
+            <ul className="space-y-2">
+              {guides.map((g) => (
+                <li key={g.slug}>
+                  <Link href={`/guides/${g.slug}`} className="text-body font-semibold text-fg hover:underline">
+                    {g.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <AdSlot id="tool-content" />
 
         <Faq items={faq(tool)} title={`${preset ? preset.title : tool.title} questions`} />
@@ -246,6 +260,8 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
           operatingSystem: "Any",
           browserRequirements: "Requires JavaScript",
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          isAccessibleForFree: true,
+          publisher: { "@type": "Organization", "@id": ORG_ID, name: "Convero", url: `${SITE_URL}/` },
           description: preset?.description ?? tool.description,
         }}
       />

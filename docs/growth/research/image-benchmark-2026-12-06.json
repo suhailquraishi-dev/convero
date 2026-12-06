@@ -1,0 +1,334 @@
+{
+    "env": {
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/18.35363.2 Chrome/156.0.8078.129 Safari/537.36",
+        "hardwareConcurrency": 10,
+        "date": "2026-12-06T00:09:00.338Z"
+    },
+    "study1": [
+        {
+            "image": "photo",
+            "size": "1920x1080",
+            "format": "PNG",
+            "bytes": 4741886,
+            "kb": 4630.7,
+            "encodeMs": 59.4,
+            "psnr": null
+        },
+        {
+            "image": "photo",
+            "size": "1920x1080",
+            "format": "JPG q90",
+            "bytes": 668664,
+            "kb": 653,
+            "encodeMs": 14.1,
+            "psnr": 36.04
+        },
+        {
+            "image": "photo",
+            "size": "1920x1080",
+            "format": "JPG q75",
+            "bytes": 293671,
+            "kb": 286.8,
+            "encodeMs": 9.3,
+            "psnr": 31.74
+        },
+        {
+            "image": "photo",
+            "size": "1920x1080",
+            "format": "WebP q90",
+            "bytes": 675356,
+            "kb": 659.5,
+            "encodeMs": 143.8,
+            "psnr": 40.78
+        },
+        {
+            "image": "photo",
+            "size": "1920x1080",
+            "format": "WebP q75",
+            "bytes": 334174,
+            "kb": 326.3,
+            "encodeMs": 118.3,
+            "psnr": 33.94
+        },
+        {
+            "image": "graphic",
+            "size": "1920x1080",
+            "format": "PNG",
+            "bytes": 135721,
+            "kb": 132.5,
+            "encodeMs": 13.1,
+            "psnr": null
+        },
+        {
+            "image": "graphic",
+            "size": "1920x1080",
+            "format": "JPG q90",
+            "bytes": 101788,
+            "kb": 99.4,
+            "encodeMs": 7.6,
+            "psnr": 38.33
+        },
+        {
+            "image": "graphic",
+            "size": "1920x1080",
+            "format": "JPG q75",
+            "bytes": 71762,
+            "kb": 70.1,
+            "encodeMs": 6,
+            "psnr": 36.78
+        },
+        {
+            "image": "graphic",
+            "size": "1920x1080",
+            "format": "WebP q90",
+            "bytes": 44466,
+            "kb": 43.4,
+            "encodeMs": 52,
+            "psnr": 38.72
+        },
+        {
+            "image": "graphic",
+            "size": "1920x1080",
+            "format": "WebP q75",
+            "bytes": 30346,
+            "kb": 29.6,
+            "encodeMs": 50.9,
+            "psnr": 37.96
+        },
+        {
+            "image": "screenshot",
+            "size": "1920x1080",
+            "format": "PNG",
+            "bytes": 320977,
+            "kb": 313.5,
+            "encodeMs": 10.4,
+            "psnr": null
+        },
+        {
+            "image": "screenshot",
+            "size": "1920x1080",
+            "format": "JPG q90",
+            "bytes": 320225,
+            "kb": 312.7,
+            "encodeMs": 11.1,
+            "psnr": 38.97
+        },
+        {
+            "image": "screenshot",
+            "size": "1920x1080",
+            "format": "JPG q75",
+            "bytes": 223129,
+            "kb": 217.9,
+            "encodeMs": 5.4,
+            "psnr": 35.41
+        },
+        {
+            "image": "screenshot",
+            "size": "1920x1080",
+            "format": "WebP q90",
+            "bytes": 208810,
+            "kb": 203.9,
+            "encodeMs": 71.1,
+            "psnr": 40.23
+        },
+        {
+            "image": "screenshot",
+            "size": "1920x1080",
+            "format": "WebP q75",
+            "bytes": 144430,
+            "kb": 141,
+            "encodeMs": 66.8,
+            "psnr": 38.1
+        }
+    ],
+    "study2": [
+        {
+            "format": "JPG",
+            "quality": 10,
+            "kb": 15.2,
+            "psnr": 28.25
+        },
+        {
+            "format": "JPG",
+            "quality": 30,
+            "kb": 65.8,
+            "psnr": 29.91
+        },
+        {
+            "format": "JPG",
+            "quality": 50,
+            "kb": 133.9,
+            "psnr": 30.6
+        },
+        {
+            "format": "JPG",
+            "quality": 60,
+            "kb": 172.1,
+            "psnr": 30.9
+        },
+        {
+            "format": "JPG",
+            "quality": 70,
+            "kb": 237.5,
+            "psnr": 31.38
+        },
+        {
+            "format": "JPG",
+            "quality": 80,
+            "kb": 367.7,
+            "psnr": 32.41
+        },
+        {
+            "format": "JPG",
+            "quality": 90,
+            "kb": 653,
+            "psnr": 36.04
+        },
+        {
+            "format": "JPG",
+            "quality": 100,
+            "kb": 2044.3,
+            "psnr": 50.7
+        },
+        {
+            "format": "WebP",
+            "quality": 10,
+            "kb": 14.6,
+            "psnr": 29.49
+        },
+        {
+            "format": "WebP",
+            "quality": 30,
+            "kb": 85.3,
+            "psnr": 30.18
+        },
+        {
+            "format": "WebP",
+            "quality": 50,
+            "kb": 185.5,
+            "psnr": 31.48
+        },
+        {
+            "format": "WebP",
+            "quality": 60,
+            "kb": 230.1,
+            "psnr": 32.24
+        },
+        {
+            "format": "WebP",
+            "quality": 70,
+            "kb": 301.9,
+            "psnr": 33.42
+        },
+        {
+            "format": "WebP",
+            "quality": 80,
+            "kb": 413,
+            "psnr": 35.88
+        },
+        {
+            "format": "WebP",
+            "quality": 90,
+            "kb": 659.5,
+            "psnr": 40.78
+        },
+        {
+            "format": "WebP",
+            "quality": 100,
+            "kb": 2488.5,
+            "psnr": null
+        }
+    ],
+    "study3": [
+        {
+            "size": "1920x1080",
+            "targetKB": 20,
+            "resultKB": 19.7,
+            "reached": true,
+            "quality": 15,
+            "psnr": 29.03,
+            "ms": 68.2
+        },
+        {
+            "size": "1920x1080",
+            "targetKB": 50,
+            "resultKB": 47.7,
+            "reached": true,
+            "quality": 25,
+            "psnr": 29.67,
+            "ms": 53
+        },
+        {
+            "size": "1920x1080",
+            "targetKB": 100,
+            "resultKB": 98.6,
+            "reached": true,
+            "quality": 39,
+            "psnr": 30.27,
+            "ms": 57.9
+        },
+        {
+            "size": "1920x1080",
+            "targetKB": 200,
+            "resultKB": 199.6,
+            "reached": true,
+            "quality": 65,
+            "psnr": 31.1,
+            "ms": 67.5
+        },
+        {
+            "size": "1920x1080",
+            "targetKB": 500,
+            "resultKB": 479.7,
+            "reached": true,
+            "quality": 85,
+            "psnr": 33.6,
+            "ms": 84
+        },
+        {
+            "size": "4000x3000",
+            "targetKB": 20,
+            "resultKB": 72.9,
+            "reached": false,
+            "quality": 2,
+            "psnr": 22.97,
+            "ms": 401.2
+        },
+        {
+            "size": "4000x3000",
+            "targetKB": 50,
+            "resultKB": 72.9,
+            "reached": false,
+            "quality": 2,
+            "psnr": 22.97,
+            "ms": 302.2
+        },
+        {
+            "size": "4000x3000",
+            "targetKB": 100,
+            "resultKB": 94.7,
+            "reached": true,
+            "quality": 14,
+            "psnr": 29.03,
+            "ms": 272.9
+        },
+        {
+            "size": "4000x3000",
+            "targetKB": 200,
+            "resultKB": 196,
+            "reached": true,
+            "quality": 22,
+            "psnr": 29.63,
+            "ms": 278.7
+        },
+        {
+            "size": "4000x3000",
+            "targetKB": 500,
+            "resultKB": 497.3,
+            "reached": true,
+            "quality": 37,
+            "psnr": 30.29,
+            "ms": 335.2
+        }
+    ]
+}
