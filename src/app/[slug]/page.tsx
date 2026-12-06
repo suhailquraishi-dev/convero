@@ -8,7 +8,7 @@ import { FileIcon } from "@/components/FileIcon";
 import { FavouriteButton } from "@/components/FavouriteButton";
 import { AdSlot } from "@/components/AdSlot";
 import { PairSwitcher } from "@/components/PairSwitcher";
-import { Workspace } from "@/components/workspace/Workspace";
+import { EmbeddedWorkspace } from "@/components/EmbeddedWorkspace";
 import { CATEGORIES, FORMATS } from "@/lib/formats";
 import { getTool, pairTools, Tool, toolHeading, toolIconFormat } from "@/lib/registry";
 import { FORMAT_FACTS, toolLimitations, toolUseCases } from "@/lib/format-facts";
@@ -171,7 +171,7 @@ function ToolPage({ tool, preset }: { tool: Tool; preset?: Preset }) {
         {current && <PairSwitcher pairs={pairs} current={current} labels={labels} />}
       </PageIntro>
       <div className="container-page">
-        <Workspace tool={tool} />
+        <EmbeddedWorkspace slug={preset?.slug ?? tool.slug} title={`${tool.title} converter`} kind={tool.category === "developer" ? "editor" : "tool"} />
         <PrivacyLine tool={tool} />
         {preset && <p className="mt-4 max-w-[72ch] text-body text-fg-2">{preset.note}</p>}
       </div>
@@ -292,7 +292,7 @@ function HubPage({ hub }: { hub: Hub }) {
     <PageShell>
       <PageIntro crumbs={crumbs} title={`${f} converter`} description={`Add a ${f} file to see what you can do with it, or pick a tool below. Everything runs in your browser.`} />
       <div className="container-page">
-        <Workspace />
+        <EmbeddedWorkspace title={`${f} converter`} />
       </div>
       <div className="container-page space-y-12 py-12 md:space-y-16 md:py-16">
         {sections.map((s) => (

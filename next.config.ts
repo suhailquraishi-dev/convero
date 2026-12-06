@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
 import pkg from "./package.json";
 import { ALIAS_REDIRECTS } from "./src/lib/routes";
+import { APP_ORIGIN, SITE_ORIGIN } from "./src/lib/embed";
 
 /**
  * Build identifier: release version plus short commit, e.g. "0.2.0+7b3511c". Vercel provides the
@@ -17,6 +18,45 @@ function shortCommit() {
   }
 }
 const COMMIT = shortCommit();
+
+const isDev = process.env.NODE_ENV === "development";
+const SITE_HOST = SITE_ORIGIN ? new URL(SITE_ORIGIN).hostname : "";
+/** The converter's own host, when it has one (production). See src/lib/embed.ts. */
+const APP_HOST = APP_ORIGIN && new URL(APP_ORIGIN).hostname !== SITE_HOST ? new URL(APP_ORIGIN).hostname : "";
+
+const BASELINE = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), usb=(), serial=(), hid=()" },
+];
+
+/**
+ * Site pages carry ads and measurement, which load from many Google hosts, so their policy limits
+ * framing, plugins, base URLs and form targets but not script hosts. See SECURITY_REVIEW.md.
+ */
+const SITE_CSP = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests";
+
+/**
+ * The converter (/embed) handles files, so it may load and contact its own origin only: no
+ * third-party script, image, font or connection, and no form or base-URL tricks. Inline scripts
+ * are Next.js's own bootstrap; with no other host allowed, nothing injected could send data out.
+ * WebAssembly is allowed for the PDF engine. Only the site (and this origin) may frame it.
+ */
+const EMBED_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob: data:",
+  "font-src 'self' data:",
+  `connect-src 'self' blob: data:${isDev ? " ws: wss:" : ""}`,
+  "worker-src 'self' blob:",
+  "frame-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "object-src 'none'",
+  `frame-ancestors 'self'${SITE_ORIGIN ? ` ${SITE_ORIGIN}` : ""}`,
+].join("; ");
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -35,23 +75,29 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // Baseline security headers. A strict script CSP is not set because the AdSense script and the
-  // scripts it loads come from many Google hosts; see docs/SECURITY_REVIEW.md.
   async headers() {
     return [
+      { source: "/:path((?!embed(?:/|$)).*)", headers: [...BASELINE, { key: "Content-Security-Policy", value: SITE_CSP }] },
       {
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), usb=(), serial=(), hid=()" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
-        ],
+        source: "/embed/:path*",
+        headers: [...BASELINE, { key: "Content-Security-Policy", value: EMBED_CSP }, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
   },
   async redirects() {
+    // The converter's host serves the converter only; any other page goes to the site.
+    const appHost = APP_HOST ? [{ type: "host" as const, value: APP_HOST }] : [];
+    const siteHost = SITE_HOST ? [{ type: "host" as const, value: SITE_HOST }] : [];
+    const isolation = APP_HOST
+      ? [
+          { source: "/", has: appHost, destination: `${SITE_ORIGIN}/`, permanent: false },
+          { source: "/:path((?!embed(?:/|$)|_next/)[^.]*)", has: appHost, destination: `${SITE_ORIGIN}/:path`, permanent: false },
+          // And the site never serves the converter beside its ads.
+          { source: "/embed/:path*", has: siteHost, destination: `${APP_ORIGIN}/embed/:path*`, permanent: false },
+        ]
+      : [];
     return [
+      ...isolation,
       { source: "/compress", destination: "/compress-image", permanent: false },
       { source: "/resize", destination: "/resize-image", permanent: false },
       { source: "/workspace", destination: "/convert", permanent: false },

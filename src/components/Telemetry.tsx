@@ -93,5 +93,7 @@ function Pageviews() {
 /** Connects error monitoring and analytics. Renders nothing. */
 export function Telemetry() {
   useEffect(() => installGlobalHandlers(), []);
-  return COUNTING ? <Pageviews /> : null;
+  // The converter iframe is part of the page around it: it is not counted as a pageview.
+  const embedded = usePathname()?.startsWith("/embed");
+  return COUNTING && !embedded ? <Pageviews /> : null;
 }

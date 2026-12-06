@@ -39,7 +39,8 @@ import {
   toolsForInput,
   runLabel,
 } from "@/lib/registry";
-import { handoff, takeHandoff } from "@/lib/handoff";
+import { handoff, sweepHandoffs, takeHandoff } from "@/lib/handoff";
+import { isEmbedded, onParentMessage, pageSearch, toParent } from "@/lib/embed";
 import { loadSamples, samplesFor } from "@/lib/samples";
 import { sizeRange, track } from "@/lib/analytics";
 import { describeError, issueKind, runTool, warmEngine } from "@/lib/engines";
@@ -52,6 +53,7 @@ import { FileName } from "../ui/FileName";
 import { useToast } from "../ui/toast";
 import { FormatPicker } from "./FormatPicker";
 import { SettingsDialog } from "./SettingsDialog";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { SettingsFields } from "./SettingsFields";
 import { ToolAssist } from "./ToolAssist";
 import { CompareSlider, TextPreview } from "./Previews";
@@ -138,6 +140,12 @@ function classifyDrag(dt: DataTransfer, tool?: Tool): "valid" | "invalid" {
   if (tool.inputs.some((f) => FORMATS[f]?.category === "audio"))
     types.forEach((t) => t.startsWith("audio/") && ok.add(t));
   return types.some((t) => ok.has(t)) ? "valid" : "invalid";
+}
+
+/** Opens a site page: inside the converter iframe the page around it navigates. */
+function openPage(router: ReturnType<typeof useRouter>, href: string) {
+  if (isEmbedded()) toParent({ t: "navigate", href });
+  else router.push(href);
 }
 
 export function Workspace({ tool }: { tool?: Tool }) {
@@ -338,21 +346,26 @@ export function Workspace({ tool }: { tool?: Tool }) {
   // server HTML (default settings) and the first client render match.
   useEffect(() => {
     if (!tool) return;
-    const fromLink = settingsFromQuery(tool, new URLSearchParams(window.location.search));
-    if (!Object.keys(fromLink).length) return;
-    // Deferred one frame: reading the URL is an external source, the update is not part of this render.
-    const id = requestAnimationFrame(() => setToolSettings((s) => ({ ...s, ...fromLink })));
-    return () => cancelAnimationFrame(id);
+    let live = true;
+    // Inside the converter iframe the page's query string arrives by message, so this is async.
+    pageSearch().then((search) => {
+      const fromLink = settingsFromQuery(tool, search);
+      if (live && Object.keys(fromLink).length) setToolSettings((s) => ({ ...s, ...fromLink }));
+    });
+    return () => {
+      live = false;
+    };
   }, [tool]);
 
   // Files handed over from another tool's result ("Continue with"): no re-upload, nothing stored.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("from");
-    if (!id) return;
-    const files = takeHandoff(id);
-    window.history.replaceState(null, "", window.location.pathname);
-    if (files?.length)
-      addFiles(files).then(() => hasEditor && setMode("files"));
+    pageSearch().then(async (search) => {
+      const id = search.get("from");
+      if (!id) return sweepHandoffs();
+      if (!isEmbedded()) window.history.replaceState(null, "", window.location.pathname);
+      const files = await takeHandoff(id);
+      if (files?.length) addFiles(files).then(() => hasEditor && setMode("files"));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -370,11 +383,20 @@ export function Workspace({ tool }: { tool?: Tool }) {
       const left = current.length - keep.length;
       e.preventDefault();
       if (left) toast(`${left} file${left === 1 ? "" : "s"} can't be used in ${target.title}, so ${left === 1 ? "it stays" : "they stay"} here.`);
-      if (keep.length) switchRouter.push(`/${target.slug}?from=${handoff(keep.map((i) => i.file))}`);
-      else switchRouter.push(`/${target.slug}`);
+      if (keep.length) handoff(keep.map((i) => i.file)).then((id) => openPage(switchRouter, `/${target.slug}?from=${id}`));
+      else openPage(switchRouter, `/${target.slug}`);
     };
     window.addEventListener("convero:switch-tool", onSwitch);
-    return () => window.removeEventListener("convero:switch-tool", onSwitch);
+    // Inside the iframe the format selectors are on the page, which asks by message.
+    const off = onParentMessage((m) => {
+      if (m.t !== "switch-tool" || typeof m.slug !== "string" || !getTool(m.slug)) return;
+      const e = new CustomEvent("convero:switch-tool", { detail: { slug: m.slug }, cancelable: true });
+      if (window.dispatchEvent(e)) openPage(switchRouter, `/${m.slug}`);
+    });
+    return () => {
+      window.removeEventListener("convero:switch-tool", onSwitch);
+      off();
+    };
   }, [switchRouter, toast]);
 
   // Page-wide drag and drop: files can be dropped anywhere on the page.
@@ -382,26 +404,41 @@ export function Workspace({ tool }: { tool?: Tool }) {
     let depth = 0;
     const hasFiles = (e: DragEvent) =>
       !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    // Inside the iframe the page lifts the converter over the whole window while files are dragged,
+    // so a drop anywhere lands here. It keeps it there while this side reports the drag is active.
+    let lastPing = 0;
+    const ping = (active: boolean) => {
+      if (!isEmbedded()) return;
+      if (active && Date.now() - lastPing < 250) return;
+      lastPing = active ? Date.now() : 0;
+      toParent({ t: "drag", active });
+    };
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       depth++;
       setDragging(classifyDrag(e.dataTransfer!, tool));
+      ping(true);
     };
     const over = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
       e.dataTransfer!.dropEffect = "copy";
+      ping(true);
     };
     const leave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragging(false);
+      if (depth === 0) {
+        setDragging(false);
+        ping(false);
+      }
     };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth = 0;
       setDragging(false);
+      ping(false);
       addFiles([...(e.dataTransfer?.files ?? [])]);
     };
     window.addEventListener("dragenter", enter);
@@ -590,17 +627,14 @@ export function Workspace({ tool }: { tool?: Tool }) {
     });
   };
 
-  const clearAll = () => {
+  // Browsers block window.confirm in a cross-origin iframe, so the converter asks in its own dialog.
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearAll = (confirmed = false) => {
     const pending =
       itemsRef.current.some((i) => i.results.some((r) => !r.downloaded)) ||
       (combine?.results.some((r) => !r.downloaded) ?? false);
-    if (
-      pending &&
-      !window.confirm(
-        "Remove all files? Converted results you haven't downloaded will be lost.",
-      )
-    )
-      return;
+    if (pending && !confirmed) return setConfirmClear(true);
+    setConfirmClear(false);
     controllers.current.forEach((c) => c.abort());
     itemsRef.current.forEach((it) => {
       revokeAll(it.results);
@@ -760,8 +794,12 @@ export function Workspace({ tool }: { tool?: Tool }) {
     items.some((i) => i.status === "converting" || i.status === "queued") ||
     combine?.status === "converting";
   const unsaved = allResults.some((r) => !r.downloaded);
+  // Inside the iframe the page warns instead: it knows when it is being left.
   useEffect(() => {
-    if (!busy && !unsaved) return;
+    toParent({ t: "state", active: items.length > 0, busy: !!busy, unsaved });
+  }, [items.length, busy, unsaved]);
+  useEffect(() => {
+    if ((!busy && !unsaved) || isEmbedded()) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -773,7 +811,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
   // In-app links skip beforeunload, so ask before a link click leaves unfinished or unsaved work.
   // The format switcher carries files itself and is not a link.
   useEffect(() => {
-    if (!busy && !unsaved) return;
+    if ((!busy && !unsaved) || isEmbedded()) return;
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -878,8 +916,8 @@ export function Workspace({ tool }: { tool?: Tool }) {
         {announcement}
       </div>
 
-      {dragging && !showDrop && (
-        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-white/80 p-4 backdrop-blur-sm animate-fade-in sm:p-6">
+      {dragging && (!showDrop || isEmbedded()) && (
+        <div className="vv-cover pointer-events-none fixed inset-0 z-50 grid place-items-center bg-white/80 p-4 backdrop-blur-sm animate-fade-in sm:p-6">
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-brand bg-brand-subtle/60">
             <span className="grid size-14 place-items-center rounded-full bg-brand text-white">
               <Upload size={28} aria-hidden="true" />
@@ -977,7 +1015,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
             <Button onClick={() => (track("file_picker_opened", { tool: tool?.slug }), inputRef.current?.click())}>
               <Plus size={16} aria-hidden="true" /> Add files
             </Button>
-            <Button variant="ghost" onClick={clearAll}>
+            <Button variant="ghost" onClick={() => clearAll()}>
               {allDone ? (
                 <>
                   <RefreshCw size={16} aria-hidden="true" /> Convert another file
@@ -1192,6 +1230,15 @@ export function Workspace({ tool }: { tool?: Tool }) {
         </div>
       )}
 
+      {confirmClear && (
+        <ConfirmDialog
+          title="Remove all files?"
+          body="Converted results you haven't downloaded will be lost."
+          confirmLabel="Remove all"
+          onConfirm={() => clearAll(true)}
+          onCancel={() => setConfirmClear(false)}
+        />
+      )}
       {dialogItem && dialogTool && (
         <SettingsDialog
           tool={dialogTool}
@@ -1680,7 +1727,7 @@ function ResultList({
       type: r.blob.type || FORMATS[r.format]?.mime || "",
     });
     track("next_action_selected", { tool: slug, format: r.format });
-    router.push(`/${slug}?from=${handoff([file])}`);
+    handoff([file]).then((id) => openPage(router, `/${slug}?from=${id}`));
   };
   const nextTools = (format: string) =>
     AVAILABLE_TOOLS.filter(

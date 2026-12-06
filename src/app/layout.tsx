@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { Telemetry } from "@/components/Telemetry";
 import { CommandPaletteProvider } from "@/components/CommandPalette";
 import { ToastProvider } from "@/components/ui/toast";
-import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC, adsenseScriptLoading } from "@/lib/ads";
+import { ADSENSE_CLIENT, adsenseScriptLoading } from "@/lib/ads";
+import { AdScript } from "@/components/AdScript";
 import { SITE_URL } from "@/lib/site";
 import { BUILD_ID } from "@/lib/build";
 import "./globals.css";
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${manrope.variable} antialiased`}>
       <head>
         {/* Google AdSense in the head only when NEXT_PUBLIC_ADSENSE_SCRIPT=head (review period). Otherwise ad units load it themselves. Rules are in lib/ads.ts. */}
-        {adScript === "head" && <script async src={ADSENSE_SCRIPT_SRC} crossOrigin="anonymous" />}
+        {adScript === "head" && <AdScript />}
       </head>
       <body className="flex min-h-dvh flex-col">
         <a

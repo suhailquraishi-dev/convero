@@ -5,7 +5,7 @@
 import { expect, test } from "@playwright/test";
 import { HUBS, PRESETS } from "../../src/lib/landing";
 import { AVAILABLE_TOOLS } from "../../src/lib/registry";
-import { addFiles, guard, imageSize, magic, runAndDownload, sample } from "./helpers";
+import { addFiles, converter, guard, imageSize, magic, runAndDownload, sample } from "./helpers";
 
 for (const p of PRESETS) {
   test(`preset ${p.slug}`, async ({ page }) => {
@@ -16,7 +16,7 @@ for (const p of PRESETS) {
     const out = await runAndDownload(page);
     if (p.settings.targetKB) {
       expect(out.buf.length).toBeLessThanOrEqual(Number(p.settings.targetKB) * 1024);
-      await expect(page.getByText("Done").first()).toBeVisible();
+      await expect(converter(page).getByText("Done").first()).toBeVisible();
     } else {
       expect(imageSize(out.buf)).toEqual({ w: p.settings.width, h: p.settings.height });
     }
@@ -56,7 +56,7 @@ for (const h of HUBS) {
     await expect(page.locator(`main a[href="/${first.slug}"]`).first()).toBeVisible();
     // Dropping a file picks a sensible tool and converts it.
     await addFiles(page, [sample(HUB_SAMPLE[h.format])]);
-    await page.getByTestId("run").click();
-    await expect(page.getByTestId("download-result").first()).toBeVisible({ timeout: 45_000 });
+    await converter(page).getByTestId("run").click();
+    await expect(converter(page).getByTestId("download-result").first()).toBeVisible({ timeout: 45_000 });
   });
 }

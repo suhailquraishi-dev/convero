@@ -28,6 +28,10 @@ export default function Privacy() {
       <ul>
         <li>Converted results live in the tab&apos;s memory until you remove them, clear the list or close the tab.</li>
         <li>
+          When you send files or a result on to another tool, they wait in your browser&apos;s storage (IndexedDB) until that tool opens them, and are then
+          deleted. Anything not picked up is deleted after two minutes. They never leave your device.
+        </li>
+        <li>
           Your recently used and favourite tools are stored in your browser&apos;s local storage as a list of tool names, so the search menu can show them first.
           Nothing else is stored there, and it never leaves your device. Clearing site data removes it.
         </li>

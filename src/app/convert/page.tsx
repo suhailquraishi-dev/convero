@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageIntro, PageShell } from "@/components/Hero";
-import { Workspace } from "@/components/workspace/Workspace";
+import { EmbeddedWorkspace } from "@/components/EmbeddedWorkspace";
 
 export const metadata: Metadata = {
   title: "Universal converter",
@@ -14,7 +14,7 @@ export default function ConvertPage() {
       <PageIntro title="Universal converter" description="Add files of any supported type. Each one gets its own output and options." />
       <div className="container-page pb-20">
         <div className="max-w-[1040px]">
-          <Workspace />
+          <EmbeddedWorkspace title="Universal converter" />
         </div>
       </div>
     </PageShell>

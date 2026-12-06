@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { defaultSettings, Settings, Tool } from "@/lib/registry";
 import { SettingsFields } from "./SettingsFields";
 import { Button } from "../ui/button";
+import { useEmbedModal } from "./useEmbedModal";
 
 /** Accessible modal on desktop, bottom sheet on mobile. */
 export function SettingsDialog({
@@ -26,6 +27,7 @@ export function SettingsDialog({
   const [applyAll, setApplyAll] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const restore = useRef<HTMLElement | null>(null);
+  useEmbedModal("dialog", onClose);
 
   useEffect(() => {
     restore.current = document.activeElement as HTMLElement | null;
@@ -58,7 +60,7 @@ export function SettingsDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm animate-fade-in sm:items-center sm:p-6" onMouseDown={onClose}>
+    <div className="vv-cover fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm animate-fade-in sm:items-center sm:p-6" onMouseDown={onClose}>
       <div
         ref={ref}
         role="dialog"
@@ -66,7 +68,7 @@ export function SettingsDialog({
         aria-labelledby="settings-title"
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-xl bg-surface shadow-pop animate-sheet-in sm:rounded-xl"
+        className="vv-max-90 flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-xl bg-surface shadow-pop animate-sheet-in sm:rounded-xl"
       >
         <div className="flex items-start gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">

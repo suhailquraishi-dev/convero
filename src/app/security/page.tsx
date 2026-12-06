@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/Prose";
+import { APP_ORIGIN } from "@/lib/embed";
+
+const APP_HOST = APP_ORIGIN ? new URL(APP_ORIGIN).host : null;
 
 export const metadata: Metadata = {
   title: "File processing and security",
@@ -21,7 +24,10 @@ export default function Security() {
       <h2>What this means</h2>
       <ul>
         <li>Your files and file names are never uploaded, so they are never stored, kept or deleted on a server. There is no server copy to leak.</li>
-        <li>Results stay in the tab&apos;s memory until you remove them or close the tab.</li>
+        <li>
+          Results stay in the tab&apos;s memory until you remove them or close the tab. When you send a result or your files to another tool, they wait in
+          your browser&apos;s storage until that tool opens them, then are deleted; anything not picked up is deleted after two minutes.
+        </li>
         <li>Once the page has loaded, conversions keep working if you go offline.</li>
       </ul>
       <h2>Limits you should know about</h2>
@@ -33,8 +39,18 @@ export default function Security() {
         <li>Downloaded results are ordinary files on your device. Delete them if you do not want to keep them.</li>
         <li>Large files are limited by your device&apos;s memory. Each tool page lists its size limit and other limitations.</li>
         <li>
-          The pages themselves are loaded from Convero&apos;s host and, when ads are shown, ad code is loaded from Google. That code runs in the same page, but
-          Convero never passes your files or file names to it. See the <Link href="/privacy">privacy policy</Link>.
+          {APP_HOST ? (
+            <>
+              The converter runs from its own address, {APP_HOST}, shown inside each tool page. Ads and usage statistics load only on the page around it. Your
+              browser keeps the two apart, so their code cannot read your files, file names or results, and the converter is only allowed to contact its own
+              address. See the <Link href="/privacy">privacy policy</Link>.
+            </>
+          ) : (
+            <>
+              The pages themselves are loaded from Convero&apos;s host and, when ads are shown, ad code is loaded from Google. That code runs in the same page,
+              but Convero never passes your files or file names to it. See the <Link href="/privacy">privacy policy</Link>.
+            </>
+          )}
         </li>
       </ul>
       <h2>How to verify it yourself</h2>
