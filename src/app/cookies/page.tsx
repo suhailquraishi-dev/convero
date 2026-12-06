@@ -55,6 +55,10 @@ export default function Cookies() {
           You can change your choice later from the same message.
         </li>
         <li>
+          In US states with privacy laws that give this right, Google shows a &quot;Do Not Sell or Share My Personal Information&quot; link on pages with ads.
+          Use it to opt out of the sale or sharing of your personal information for personalised ads.
+        </li>
+        <li>
           Anywhere, you can turn off personalised ads in <a href="https://adssettings.google.com">Google&apos;s Ad Settings</a>.
         </li>
         <li>You can block or delete cookies and site data in your browser settings. The converter keeps working without them.</li>
