@@ -26,7 +26,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** One quiet line under the uploader: what is true for every tool on the site. */
 function HeroTrust() {
-  const items = ["No uploads", "No sign-up", "Processed on your device"];
+  const items = ["No uploads", "No sign-up"];
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-meta text-fg-2 lg:justify-start">
       {items.map((t, i) => (
@@ -65,12 +65,9 @@ export default function Home() {
       <section aria-labelledby="home-title" className="border-b border-line bg-sunken">
         <div className="container-page grid gap-x-10 pb-8 pt-6 [grid-template-areas:'text'_'upload'_'trust'_'anim'] md:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-10 lg:pt-8 lg:[grid-template-areas:'text_anim'_'upload_upload'_'trust_trust']">
           <div className="text-center [grid-area:text] lg:self-center lg:py-4 lg:text-left">
-            <p className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-meta font-semibold text-fg-2">
-              {AVAILABLE_TOOLS.length} tools. One workspace.
-            </p>
             <h1
               id="home-title"
-              className="mt-4 text-balance text-hero-sm text-fg sm:text-hero-md lg:text-hero"
+              className="text-balance text-hero-sm text-fg sm:text-hero-md lg:text-hero"
             >
               Any file. <span className="lg:block">The right format.</span>
             </h1>
