@@ -42,7 +42,8 @@ All blocks parsed as valid JSON. No ratings, reviews or prices other than free.
 | Every JSON-LD block parses (all sitemap pages) | PASS, e2e test `every sitemap page ... valid JSON-LD` |
 | No banned properties (rating, review, address, award, foundingDate, numberOfEmployees) in site schema | PASS, unit test |
 | Local audit of 93 pages on the branch build: schema types per page | PASS: 60 WebApplication+BreadcrumbList, 14 BreadcrumbList, 8 Article+BreadcrumbList, 1 Organization+WebSite+FAQPage, 10 none (legal pages, /tools, /convert) |
-| Google Rich Results Test and validator.schema.org | NOT RUN: both need the pages to be live on a public URL. Owner action after the preview is approved: run https://search.google.com/test/rich-results on the preview URL for `/`, `/jpg-to-png` and `/guides/jpg-vs-png`, and https://validator.schema.org/ on the same three. |
+| Google Rich Results Test, production, 6 Dec 2026 | `/`: Organization valid. `/jpg-to-png`: Breadcrumbs and Software App valid; one optional warning, missing `aggregateRating`, kept on purpose (no genuine ratings). `/guides/jpg-vs-png`: Breadcrumbs and Article valid; optional warnings for a missing `image` and dates without a time zone, fixed in PR #7. The home FAQPage is not listed as a rich result, as expected (FAQ results are limited to government and health sites). |
+| validator.schema.org | Not run; optional. |
 
 ## Eligibility, stated plainly
 

@@ -15,7 +15,7 @@ import { FORMAT_FACTS, toolLimitations, toolUseCases } from "@/lib/format-facts"
 import { getHub, getPreset, HUBS, presetTool, PRESETS, type Hub, type Preset } from "@/lib/landing";
 import { relatedGroups } from "@/lib/related";
 import { SLUG_PAGES } from "@/lib/routes";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 import { breadcrumbLd, ORG_ID } from "@/lib/schema";
 import { guidesForTool } from "@/lib/guides";
 import { JsonLd as Ld } from "@/components/JsonLd";
@@ -70,7 +70,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
     title,
     description,
     alternates: { canonical: `/${slug}` },
-    openGraph: { title: `${title} | Convero`, description, url: `/${slug}`, type: "website" },
+    openGraph: { title: `${title} | Convero`, description, url: `/${slug}`, type: "website", images: [OG_IMAGE] },
   };
 }
 

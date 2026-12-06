@@ -9,7 +9,7 @@ import { getGuide, GUIDES } from "@/lib/guides";
 import { getPreset } from "@/lib/landing";
 import { getTool, toolIconFormat } from "@/lib/registry";
 import { breadcrumbLd, ORG_ID } from "@/lib/schema";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 export const dynamicParams = false;
 
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/guides/[slug]">):
     title: g.title,
     description: g.description,
     alternates: { canonical: `/guides/${g.slug}` },
-    openGraph: { title: `${g.title} | Convero`, description: g.description, url: `/guides/${g.slug}`, type: "article", publishedTime: g.published, modifiedTime: g.updated },
+    openGraph: { title: `${g.title} | Convero`, description: g.description, url: `/guides/${g.slug}`, type: "article", publishedTime: g.published, modifiedTime: g.updated, images: [OG_IMAGE] },
   };
 }
 
@@ -127,8 +127,9 @@ export default async function GuidePage({ params }: PageProps<"/guides/[slug]">)
           "@type": "Article",
           headline: g.title,
           description: g.description,
-          datePublished: g.published,
-          dateModified: g.updated,
+          datePublished: `${g.published}T00:00:00+00:00`,
+          dateModified: `${g.updated}T00:00:00+00:00`,
+          image: `${SITE_URL}${OG_IMAGE.url}`,
           url: `${SITE_URL}${path}`,
           mainEntityOfPage: `${SITE_URL}${path}`,
           inLanguage: "en",
