@@ -96,6 +96,10 @@ export default function Privacy() {
           <a href="https://www.aboutads.info/choices/">aboutads.info</a>.
         </li>
         <li>In the European Economic Area, the UK and Switzerland, you are asked for consent through Google&apos;s consent message before personalised ads are used.</li>
+        <li>
+          In US states with privacy laws that give this right, Google shows a &quot;Do Not Sell or Share My Personal Information&quot; link on pages with ads.
+          Use it to opt out of the sale or sharing of your personal information for personalised ads.
+        </li>
         <li>Convero does not share your files with ad code. Conversion happens in your browser, and file contents and names are not sent anywhere, including to Google.</li>
       </ul>
       <p>
