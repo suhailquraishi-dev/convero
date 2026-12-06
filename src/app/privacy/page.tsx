@@ -1,4 +1,5 @@
 import { ANALYTICS_EVENTS, ANALYTICS_PROVIDER } from "@/lib/analytics";
+import { GOOGLE_ADS_ON } from "@/lib/google-ads";
 import { MONITORING_DSN } from "@/lib/monitoring";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,6 +56,12 @@ export default function Privacy() {
             sees your IP address and browser when the count is made; it uses them to tell visits and countries apart and does not keep the IP address or build
             a profile of you. No {ANALYTICS_PROVIDER} script runs on Convero: each count is one small request made by Convero&apos;s own code.
           </p>
+          <p>
+            To see which channels bring useful visits, the first page of a visit is labelled with a channel (such as search engine, AI assistant, social
+            site, ad or direct) worked out from the linking site and campaign tags. Four steps are then counted once per visit: arriving, adding a file,
+            completing a conversion and starting a download. The label is kept in the tab&apos;s memory only, is not stored and is not linked to you. Counting
+            happens only on convero.online itself, not on test versions of the site.
+          </p>
         </>
       ) : (
         <>
@@ -62,6 +69,19 @@ export default function Privacy() {
           <p>
             Convero has no accounts, sign-up or newsletter, and does not ask for your name or email to use the tools. It does not currently run analytics. If
             analytics are ever added, this page will be updated first, and they will never include file contents, file names or file metadata.
+          </p>
+        </>
+      )}
+
+      {GOOGLE_ADS_ON && (
+        <>
+          <h2>Measuring Convero&apos;s own ads</h2>
+          <p>
+            When Convero advertises on Google Search, a Google tag on Convero&apos;s pages (not in the converter, which runs separately) tells Google Ads when a
+            visit that came from an ad completes a conversion and starts a download, so Convero can see which ads work. It sends that this happened, the page
+            address and Google&apos;s ad click details. It never sends files, file names, formats or what you converted. Google may set cookies such as _gcl_au
+            for this. In the European Economic Area, the United Kingdom and Switzerland this happens only if you agree in the consent message; without consent
+            Google receives a reduced signal with no cookies. Convero does not use this tag for remarketing or ad personalisation.
           </p>
         </>
       )}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GOOGLE_ADS_ON } from "@/lib/google-ads";
 import { ProsePage } from "@/components/Prose";
 
 export const metadata: Metadata = {
@@ -31,7 +32,7 @@ export default function Cookies() {
       </p>
       <p>
         Convero&apos;s usage statistics and error reports, described in the <Link href="/privacy">privacy policy</Link>, set no cookies and store nothing in
-        your browser.
+        your browser. The only exception is a setting Convero&apos;s own team can turn on to exclude their browsers from the statistics.
       </p>
 
       <h2>Google AdSense cookies</h2>
@@ -51,6 +52,17 @@ export default function Cookies() {
           <a href="https://policies.google.com/privacy">Google Privacy Policy</a>
         </li>
       </ul>
+
+      {GOOGLE_ADS_ON && (
+        <>
+          <h2>Google Ads conversion cookies</h2>
+          <p>
+            When Convero advertises on Google, a Google tag on Convero&apos;s pages may set cookies such as _gcl_au to tell Google Ads which ad visits led to a
+            completed conversion and download. In the European Economic Area, the UK and Switzerland these cookies are only set after you agree in
+            Google&apos;s consent message. The tag is not used for remarketing, and it never runs in the converter.
+          </p>
+        </>
+      )}
 
       <h2 id="choices">Your choices</h2>
       <ul>

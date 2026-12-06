@@ -6,6 +6,7 @@
  * sizes go out as coarse ranges.
  */
 import { isEmbedded, toParent } from "./embed";
+import { GOOGLE_ADS_ON } from "./google-ads";
 
 export type EventName =
   | "tool_viewed"
@@ -80,7 +81,8 @@ export function safeProps(props: EventProps): EventProps {
 }
 
 export function track(name: EventName, props: EventProps = {}) {
-  if (!ANALYTICS_PROVIDER || typeof window === "undefined") return;
+  // Events also drive the Google Ads conversion (a download after a conversion), when that is set up.
+  if ((!ANALYTICS_PROVIDER && !GOOGLE_ADS_ON) || typeof window === "undefined") return;
   if (!ANALYTICS_EVENTS.includes(name)) return;
   // The converter iframe never contacts an analytics host: it passes the cleaned event to the page.
   if (isEmbedded()) return toParent({ t: "track", name, props: safeProps(props) });
