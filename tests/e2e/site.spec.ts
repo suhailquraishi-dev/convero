@@ -63,6 +63,7 @@ test.describe("http", () => {
       const canonical = attr(html, /<link rel="canonical" href="([^"]+)"/);
       expect(canonical && new URL(canonical).pathname, path).toBe(path);
       expect(html, path).toContain('property="og:title"');
+      expect(html, `${path} share image`).toContain('property="og:image"');
       expect((html.match(/<h1[\s>]/g) ?? []).length, `${path} H1 count`).toBe(1);
       for (const m of html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)) expect(() => JSON.parse(m[1]), path).not.toThrow();
       expect(html, path).not.toMatch(/noindex/);

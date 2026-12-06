@@ -45,3 +45,9 @@ export const LEGAL_PAGES = [
   { href: "/security", label: "File processing and security" },
   { href: "/acceptable-use", label: "Acceptable use" },
 ] as const;
+
+/**
+ * The site-wide share image (src/app/opengraph-image.png). Pages that set their own openGraph
+ * object replace the inherited one, so they must list this image again.
+ */
+export const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "Convero: file conversion that runs in your browser" };
