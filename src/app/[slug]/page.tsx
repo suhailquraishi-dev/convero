@@ -40,6 +40,15 @@ function metaDescription(text: string) {
   return out + suffix;
 }
 
+/**
+ * Search titles that use the words people search for when the tool's own name differs.
+ * Evidence: Bing Keyword Research, docs/growth/research/bing-keyword-impressions-2026-12-06.tsv
+ * ("jpg to pdf" about 1.97 million Bing impressions in 3 months, "images to pdf" about 26,000).
+ */
+const SEO_TITLES: Record<string, string> = {
+  "images-to-pdf": "JPG to PDF: combine images into one PDF, free",
+};
+
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const tool = getTool(slug);
@@ -48,7 +57,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   let title: string;
   let description: string;
   if (tool && tool.status === "available") {
-    title = `${toolHeading(tool)}: free and private`;
+    title = SEO_TITLES[tool.slug] ?? `${toolHeading(tool)}: free and private`;
     description = metaDescription(tool.description);
   } else if (preset) {
     title = `${preset.title}: free and private`;

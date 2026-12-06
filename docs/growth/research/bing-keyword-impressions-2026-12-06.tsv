@@ -1,0 +1,220 @@
+# Bing Webmaster Tools, Keyword Research, convero.online property. Period 2026-09-06 to 2026-12-03 (3 months), all countries, all languages.
+# "impressions" = Bing's own count of times the exact query was searched on Bing (not Google). Pulled 2026-12-06 from the signed-in dashboard.
+# type S = seed query (with country breakdown), R = related query Bing listed for that seed (global count only).
+type	seed	query	impressions_3m	us	gb	in	ca
+S	jpg to png	jpg to png	100079	13178	3106	17312	2099
+S	png to jpg	png to jpg	151766	14347	4121	55839	3045
+S	webp to png	webp to png	118062	36478	8481	5821	4966
+S	webp to jpg	webp to jpg	109977	20338	5864	16392	3811
+S	svg to png	svg to png	41206	7531	2157	4759	1303
+S	avif to jpg	avif to jpg	29074	4447	1340	5953	886
+S	bmp to png	bmp to png	924	248	58	57	34
+S	gif to png	gif to png	4624	1573	284	161	235
+S	png to webp	png to webp	18920	1207	561	5042	303
+S	jpg to webp	jpg to webp	8225	355	262	2063	81
+S	heic to jpg	heic to jpg	180271	51097	7998	21203	8888
+S	compress image	compress image	74368	2842	1574	49617	786
+S	compress image to 100kb	compress image to 100kb	3788	25	6	3414	12
+S	compress image to 50kb	compress image to 50kb	570	5	3	481
+S	compress image to 20kb	compress image to 20kb	550	2	4	475	1
+S	compress image to 200kb	compress image to 200kb	1256	18	6	947	1
+S	resize image	resize image	179316	12754	3555	120398	1970
+S	resize image to 1920x1080	resize image to 1920x1080	0
+S	merge pdf	merge pdf	1934839	58242	24104	868710	32455
+S	split pdf	split pdf	528502	10722	6632	186867	6737
+S	pdf to jpg	pdf to jpg	1453143	45257	16850	520356	12993
+S	jpg to pdf	jpg to pdf	1971549	63525	16926	880931	22862
+S	pdf to png	pdf to png	168437	20180	5036	13922	4238
+S	pdf to text	pdf to text	8694	1015	199	1519	254
+S	rotate pdf	rotate pdf	49045	1953	605	14816	864
+S	extract pages from pdf	extract pages from pdf	7470	537	207	4310	215
+S	delete pages from pdf	delete pages from pdf	8654	632	291	3867	411
+S	compress pdf	compress pdf	1086240	29936	14327	503766	14380
+S	csv to json	csv to json	1910	289	119	431	41
+S	json to csv	json to csv	4597	897	261	1303	122
+S	json formatter	json formatter	278813	48169	9116	112038	4739
+S	mp3 to wav	mp3 to wav	35867	10504	2281	2894	1310
+S	mp4 to wav	mp4 to wav	14371	4189	949	767	948
+S	trim audio	trim audio	2781	655	132	918	62
+S	remove exif data	remove exif data	0
+S	crop image	crop image	32015	5289	1280	11392	1457
+S	flip image	flip image	2721	1090	319	168	164
+S	rotate image	rotate image	3643	973	247	1007	126
+S	unzip file	unzip file	1231	213	81	494	21
+S	create zip file	create zip file	1914	526	220	603	57
+S	file converter	file converter	52064	23108	4213	2278	2472
+S	image converter	image converter	17600	5402	1281	3510	624
+S	online converter without uploading	online converter without uploading	0
+S	jpg vs png	jpg vs png	1503	650	85	56	94
+S	webp vs jpg	webp vs jpg	0
+S	cloudconvert	cloudconvert	110604	17987	3803	2724	2061
+S	convertio	convertio	329222	20638	4980	5674	3862
+S	pdf to word	pdf to word	3472738	67666	60037	514627	24667
+R	jpg to png	convert jpg to png	11019
+R	jpg to png	jpg to png converter	11329
+R	jpg to png	jpg to png free	1557
+R	jpg to png	jpeg to png convert	2066
+R	jpg to png	convert to png	13215
+R	jpg to png	jpg to png converter free	951
+R	jpg to png	convert jpg to png free	919
+R	jpg to png	image to png	6424
+R	jpg to png	jpeg to png converter free	1510
+R	jpg to png	convert image to png	2267
+R	jpg to png	jpeg to png	556
+R	jpg to png	jpg to png converter online	815
+R	jpg to png	photo to png	1299
+R	jpg to png	img to png	1530
+R	jpg to png	change jpg to png	329
+R	png to jpg	convert png to jpg	20567
+R	png to jpg	png to jpg converter	17979
+R	png to jpg	png to jpg free	2063
+R	png to jpg	convert png to jpg free	1875
+R	png to jpg	png to jpg converter free	1461
+R	png to jpg	change png to jpg	1084
+R	png to jpg	convert png to jpeg free	1378
+R	png to jpg	png to jpeg	757
+R	png to jpg	convert png to jpg online	1725
+R	png to jpg	png to jpg converter online	1572
+R	png to jpg	how to convert png to jpg	1054
+R	png to jpg	how to change png to jpg	523
+R	png to jpg	png a jpg	9617
+R	webp to png	convert webp to png	6651
+R	webp to png	webp to png converter	5433
+R	webp to png	webp file to png	1191
+R	webp to png	webp to png free	402
+R	webp to png	webp to png online	368
+R	webp to png	change webp to png	199
+R	webp to png	webp a png	4904
+R	webp to png	webp转png	12246
+R	webp to jpg	convert webp to jpg	15213
+R	webp to jpg	webp to jpg converter	6169
+R	webp to jpg	webp file to jpg	2941
+R	webp to jpg	webp to jpg free	767
+R	webp to jpg	convert webp to jpg free	935
+R	webp to jpg	change webp to jpg	591
+R	webp to jpg	open webp file	76169
+R	webp to jpg	how to convert webp to jpg	840
+R	webp to jpg	webp a jpg	8334
+R	webp to jpg	convertir webp a jpg	3581
+R	webp to jpg	convertir webp en jpg	2360
+R	svg to png	convert svg to png	4822
+R	svg to png	svg to png converter	3004
+R	svg to png	svg to png online	330
+R	svg to png	svg to png free	268
+R	svg to png	how to convert svg to png	341
+R	svg to png	svg to image	533
+R	svg to png	svg code to png	581
+R	svg to png	svg a png	1808
+R	svg to png	svg转png	15741
+R	avif to jpg	convert avif to jpg	3814
+R	avif to jpg	avif to jpeg	3030
+R	avif to jpg	open avif file	104068
+R	avif to jpg	avif to jpg converter	1280
+R	avif to jpg	avif to jpg converter free	744
+R	avif to jpg	avif file to jpg	971
+R	avif to jpg	convertir avif a jpg	1332
+R	gif to png	gif to png converter	476
+R	gif to png	convert gif to png	290
+R	gif to png	jfif to png	12302
+R	gif to png	tif to png	1510
+R	gif to png	png converter free	1557
+R	merge pdf	merge pdf online	89519
+R	merge pdf	pdf merge	357898
+R	merge pdf	merge pdf free	41069
+R	merge pdf	pdf merger	577746
+R	merge pdf	combine pdf	373586
+R	merge pdf	merge pdf files	25826
+R	merge pdf	how to merge two pdfs	1608
+R	merge pdf	free pdf merge online	429
+R	merge pdf	pdf split and merge	3023
+R	split pdf	pdf split	66318
+R	split pdf	split pdf online	22860
+R	split pdf	pdf splitter	87728
+R	split pdf	split pdf free	5722
+R	split pdf	separate pdf	11312
+R	split pdf	pdf cutter	11793
+R	split pdf	cut pdf	7736
+R	split pdf	pdf separator	9085
+R	split pdf	split pdf pages	3332
+R	split pdf	unmerge pdf	5814
+R	split pdf	separate pdf pages	4549
+R	split pdf	extract pdf	19659
+R	pdf to jpg	convert pdf to jpg	179172
+R	pdf to jpg	pdf to jpg converter	159371
+R	pdf to jpg	pdf to image	133455
+R	pdf to jpg	pdf to jpg free	23085
+R	pdf to jpg	pdf to image converter	40926
+R	pdf to jpg	convert pdf to image	12112
+R	pdf to jpg	pdf to jpg online	5383
+R	pdf to jpg	pdf to images	6697
+R	pdf to jpg	pdf to picture	5681
+R	pdf to jpg	change pdf to jpg	3020
+R	jpg to pdf	convert jpg to pdf	226654
+R	jpg to pdf	jpg to pdf converter	180605
+R	jpg to pdf	image to pdf	464929
+R	jpg to pdf	photo to pdf	71686
+R	jpg to pdf	convert image to pdf	46624
+R	jpg to pdf	image to pdf converter	77653
+R	jpg to pdf	picture to pdf	25229
+R	jpg to pdf	images to pdf	26482
+R	jpg to pdf	img to pdf	24095
+R	jpg to pdf	merge jpg to pdf	22720
+R	jpg to pdf	combine jpg to pdf	4507
+R	pdf to png	convert pdf to png	14733
+R	pdf to png	pdf to png converter	17442
+R	pdf to png	pdf to png free	4838
+R	pdf to png	pdf to png high quality	622
+R	pdf to text	pdf to text converter	6383
+R	pdf to text	convert pdf to text	1373
+R	pdf to text	pdf to txt	3948
+R	pdf to text	extract text from pdf	1684
+R	pdf to text	copy text from pdf	839
+R	pdf to text	ocr pdf	16910
+R	pdf to text	pdf ocr	9220
+R	rotate pdf	rotate pdf online	4601
+R	rotate pdf	pdf rotate	9266
+R	rotate pdf	rotate pdf pages	2526
+R	rotate pdf	how to rotate pdf	1010
+R	rotate pdf	girar pdf	14675
+R	extract pages from pdf	extract pdf pages	7052
+R	extract pages from pdf	pdf extract pages	2999
+R	extract pages from pdf	pdf page extractor	2967
+R	extract pages from pdf	how to extract pages from pdf	1486
+R	delete pages from pdf	remove pages from pdf	56283
+R	delete pages from pdf	pdf page remover	48707
+R	delete pages from pdf	remove pdf pages	20523
+R	delete pages from pdf	delete pdf pages	34404
+R	delete pages from pdf	remove page from pdf	7520
+R	delete pages from pdf	pdf remove page	13252
+R	create zip file	zip file	37908
+R	create zip file	how to create a zip file	6395
+R	create zip file	how to unzip a file	7010
+R	create zip file	zip online	1342
+R	file converter	free file converter	4017
+R	file converter	online file converter	1828
+R	file converter	cloud converter	14048
+R	file converter	freeconvert	63425
+R	image converter	convert to jpg	39299
+R	image converter	jpg converter	27252
+R	image converter	image to jpg	11379
+R	image converter	jpeg converter	13974
+R	image converter	convert image to jpg	7080
+R	image converter	photo converter	3032
+R	image converter	image format converter	1046
+R	image converter	free image converter	888
+R	jpg vs png	png vs jpg	1824
+R	jpg vs png	png vs jpeg	1643
+R	jpg vs png	jpeg vs png	1407
+R	jpg vs png	jpeg or png	732
+R	jpg vs png	difference between jpg and png	361
+R	jpg vs png	is png or jpeg better quality	386
+R	convertio	svg converter	25898
+R	convertio	png to ico converter	10741
+R	convertio	png to icon	5908
+R	convertio	convert png to ico	5025
+R	convertio	jpg to svg	13475
+R	convertio	video converter	31941
+R	pdf to word	word to pdf converter	889736
+R	pdf to word	jpg to word	39527
+R	pdf to word	doc to pdf	61141
+R	pdf to word	free pdf editor	96493
