@@ -31,6 +31,8 @@ test.describe("http", () => {
     const paths = await sitemapPaths(request);
     expect(paths.length).toBeGreaterThan(80);
     expect(new Set(paths).size).toBe(paths.length);
+    // The converter frame and the owner's /internal page are never listed; every address is lowercase.
+    expect(paths.filter((p) => /^\/(embed|internal)(\/|$)/.test(p) || p !== p.toLowerCase())).toEqual([]);
   });
 
   test("crawler policy, llms.txt, IndexNow key and guide dates", async ({ request }) => {
@@ -77,6 +79,23 @@ test.describe("http", () => {
       expect(res.headers()["location"], r.source).toBe(r.destination);
       expect((await request.get(r.destination)).status(), r.destination).toBe(200);
     }
+  });
+
+  test("addresses with capitals redirect once to the lowercase page, keeping the query", async ({ request }) => {
+    for (const [from, to] of [
+      ["/JPG-to-PNG", "/jpg-to-png"],
+      ["/Tools/Image", "/tools/image"],
+      ["/Guides", "/guides"],
+      ["/Resize-Image?width=640&height=480", "/resize-image?width=640&height=480"],
+    ]) {
+      const res = await request.get(from, { maxRedirects: 0 });
+      expect(res.status(), from).toBe(308);
+      expect(new URL(res.headers()["location"], "http://x").pathname + new URL(res.headers()["location"], "http://x").search, from).toBe(to);
+    }
+    expect((await request.get("/Nope-Page")).status()).toBe(404);
+    // Lowercase pages and files are untouched.
+    expect((await request.get("/jpg-to-png", { maxRedirects: 0 })).status()).toBe(200);
+    expect((await request.get("/brand/logo-horizontal-black.svg", { maxRedirects: 0 })).status()).toBe(200);
   });
 
   test("unknown, planned and unsupported routes return 404", async ({ request }) => {

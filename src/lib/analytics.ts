@@ -21,7 +21,9 @@ export type EventName =
   | "search_selected"
   | "search_no_result"
   | "tool_requested"
-  | "sample_used";
+  | "sample_used"
+  /** The share button was used: the link was copied or the share sheet completed. */
+  | "tool_shared";
 
 export interface EventProps {
   tool?: string;
@@ -55,7 +57,7 @@ export const ANALYTICS_PROVIDER = process.env.NEXT_PUBLIC_ANALYTICS_PROVIDER?.tr
 /** Event names and fields, listed on the privacy page when analytics is on. */
 export const ANALYTICS_EVENTS: EventName[] = [
   "tool_viewed", "file_picker_opened", "files_added", "conversion_started", "conversion_completed", "conversion_failed",
-  "download_initiated", "next_action_selected", "search_selected", "search_no_result", "tool_requested", "sample_used",
+  "download_initiated", "next_action_selected", "search_selected", "search_no_result", "tool_requested", "sample_used", "tool_shared",
 ];
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
