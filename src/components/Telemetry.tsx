@@ -3,27 +3,52 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { ANALYTICS_PROVIDER, type EventName, type EventProps } from "@/lib/analytics";
+import { classify, countingAllowed, Funnel, FUNNEL, isInternal, stageFor, type Stage, type Visit } from "@/lib/attribution";
+import { RELEASE } from "@/lib/build";
+import { GOOGLE_ADS_ON, loadGoogleAds, sendAdsConversion } from "@/lib/google-ads";
 import { installGlobalHandlers } from "@/lib/monitoring";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * GoatCounter endpoint, e.g. "https://convero.goatcounter.com/count". Counting is on only when
- * this and NEXT_PUBLIC_ANALYTICS_PROVIDER are both set.
+ * this and NEXT_PUBLIC_ANALYTICS_PROVIDER are both set, and only in production on the canonical
+ * host (lib/attribution.ts, countingAllowed): previews, the vercel.app address, local builds,
+ * automated browsers and browsers marked internal at /internal send nothing.
  *
  * No GoatCounter script is loaded. Each pageview or event is one image request to this endpoint,
- * built here, so no third-party code ever runs on pages that handle files. GoatCounter sets no
- * cookies; it receives the page path (never the query string), the referring site on the first
- * pageview, campaign tags, screen size, and the browser's usual request headers.
+ * built here, and only on the site's pages: the converter runs on its own origin and passes its
+ * cleaned events up (lib/embed.ts). GoatCounter sets no cookies; it receives the page path (never
+ * the query string), the referring site on the first pageview, campaign tags, screen size, and
+ * the browser's usual request headers.
  */
 const GOATCOUNTER_URL = process.env.NEXT_PUBLIC_GOATCOUNTER_URL?.trim() || null;
 const ENDPOINT = GOATCOUNTER_URL && /^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/.test(GOATCOUNTER_URL) ? GOATCOUNTER_URL : null;
 const COUNTING = !!(ANALYTICS_PROVIDER && ENDPOINT);
+/** Visits and the funnel are followed when either GoatCounter or Google Ads measurement is set up. */
+const CONFIGURED = COUNTING || GOOGLE_ADS_ON;
+const SITE_HOST = (() => {
+  try {
+    return new URL(SITE_URL).hostname;
+  } catch {
+    return "";
+  }
+})();
+
+/** Decided once per page load. */
+let allowed: boolean | null = null;
+function measuring() {
+  if (allowed === null) {
+    allowed =
+      typeof window !== "undefined" &&
+      countingAllowed({ environment: RELEASE.environment, host: location.hostname, siteHost: SITE_HOST, internal: isInternal(), webdriver: !!navigator.webdriver });
+  }
+  return allowed;
+}
 
 function send(params: Record<string, string | undefined>) {
-  if (!ENDPOINT) return;
+  if (!COUNTING || !ENDPOINT || !measuring()) return;
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined) q.set(k, v);
-  // Headless automation is flagged so GoatCounter can drop it (153: WebDriver).
-  if (navigator.webdriver) q.set("b", "153");
   q.set("rnd", Math.random().toString(36).slice(2, 8));
   const img = new Image();
   img.referrerPolicy = "no-referrer";
@@ -60,25 +85,49 @@ function eventPath(name: EventName, p: EventProps) {
   return subject ? `${name}/${subject}` : name;
 }
 
-function eventTitle(p: EventProps) {
-  return Object.entries(p)
+function eventTitle(p: EventProps, visit: Visit | null) {
+  const fields = Object.entries(p)
     .filter(([k]) => k !== "tool")
-    .map(([k, v]) => `${k}=${v}`)
-    .join(" ") || "-";
+    .map(([k, v]) => `${k}=${v}`);
+  if (visit) fields.push(`channel=${visit.channel}`);
+  return fields.join(" ") || "-";
+}
+
+/* --------------------------- the visit, in memory --------------------------- */
+
+let visit: Visit | null = null;
+let landing = "/";
+const funnel = new Funnel();
+
+/** Counts a funnel stage once per visit: "funnel/google-ads/3-converted", titled with source and landing page. */
+function reach(stage: Stage) {
+  if (!visit || !funnel.reach(stage)) return;
+  const n = FUNNEL.indexOf(stage) + 1;
+  send({ p: `funnel/${visit.channel}/${n}-${stage}`, t: `${visit.source ?? "none"} ${landing}${visit.campaign ? ` ${visit.campaign}` : ""}`, e: "true" });
+  // Primary acquisition event: a download started after a completed conversion in this visit.
+  if (stage === "downloaded") sendAdsConversion();
 }
 
 // Connected when this module loads, before any page effect can call track().
-if (COUNTING && typeof window !== "undefined") {
-  window.converoAnalytics = (name, props) => send({ p: eventPath(name, props), t: eventTitle(props), e: "true" });
+if (CONFIGURED && typeof window !== "undefined") {
+  window.converoAnalytics = (name, props) => {
+    send({ p: eventPath(name, props), t: eventTitle(props, visit), e: "true" });
+    const stage = stageFor(name);
+    if (stage) reach(stage);
+  };
 }
 
 function Pageviews() {
   const pathname = usePathname();
   const first = useRef(true);
   useEffect(() => {
-    if (!COUNTING || !pathname) return;
+    if (!pathname || !measuring()) return;
     const isFirst = first.current;
     first.current = false;
+    if (isFirst) {
+      visit = classify(location.search, document.referrer, location.hostname);
+      landing = pathname;
+    }
     send({
       p: pathname,
       t: document.title.slice(0, 120),
@@ -86,14 +135,19 @@ function Pageviews() {
       q: isFirst ? campaign() : undefined,
       s: `${screen.width},${screen.height},${window.devicePixelRatio || 1}`,
     });
+    if (isFirst) reach("landed");
   }, [pathname]);
   return null;
 }
 
-/** Connects error monitoring and analytics. Renders nothing. */
+/** Connects error monitoring, analytics and (when configured) Google Ads conversion measurement. Renders nothing. */
 export function Telemetry() {
-  useEffect(() => installGlobalHandlers(), []);
-  // The converter iframe is part of the page around it: it is not counted as a pageview.
+  // The converter iframe is part of the page around it: nothing here runs inside it except
+  // error handlers, which pass reports up to the page.
   const embedded = usePathname()?.startsWith("/embed");
-  return COUNTING && !embedded ? <Pageviews /> : null;
+  useEffect(() => installGlobalHandlers(), []);
+  useEffect(() => {
+    if (!embedded && GOOGLE_ADS_ON && measuring()) loadGoogleAds();
+  }, [embedded]);
+  return CONFIGURED && !embedded ? <Pageviews /> : null;
 }
