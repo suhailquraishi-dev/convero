@@ -35,6 +35,8 @@ export interface Item {
   warning?: boolean;
   results: ResultFile[];
   previewUrl?: string;
+  /** A low-memory device and a large file: shown before converting, does not block. */
+  memoryHint?: string;
   /** Over the size limit of the chosen tool's engine. */
   tooLarge?: boolean;
   /** Page count, for PDFs once read. */

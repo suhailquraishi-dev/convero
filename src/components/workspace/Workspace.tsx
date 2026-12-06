@@ -46,6 +46,7 @@ import { sizeRange, track } from "@/lib/analytics";
 import { describeError, issueKind, runTool, warmEngine } from "@/lib/engines";
 import { report } from "@/lib/monitoring";
 import { pushRecent } from "@/lib/recent";
+import { lowMemoryDevice, memoryWarning, previewLimitBytes } from "@/lib/device";
 import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import { FileIcon } from "../FileIcon";
 import { Button, buttonClass } from "../ui/button";
@@ -68,8 +69,7 @@ const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 function deviceConcurrency() {
   if (typeof navigator === "undefined") return 1;
   const cores = navigator.hardwareConcurrency || 2;
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
-  return cores <= 4 || memory <= 2 ? 1 : 2;
+  return cores <= 4 || lowMemoryDevice() ? 1 : 2;
 }
 
 const DEFAULT_TARGET: Record<string, string> = {
@@ -267,7 +267,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
           return { format: byExt, mismatch: false, extensionFormat: byExt };
         });
         const previewUrl =
-          isImage(det.format) && it.file.size < 40 * 1024 * 1024
+          isImage(det.format) && it.file.size < previewLimitBytes()
             ? URL.createObjectURL(it.file)
             : undefined;
         if (tool) {
@@ -275,6 +275,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
           const big = ok ? sizeProblem(tool, it.file.size) : null;
           if (!ok) report("unsupported_file", undefined, { tool: tool.slug, format: det.format ?? "unknown" });
           update(it.id, {
+            memoryHint: ok && !big ? (memoryWarning(tool, it.file.size) ?? undefined) : undefined,
             format: det.format,
             mismatch: det.mismatch,
             previewUrl,
@@ -303,6 +304,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
           const big = sizeProblem(chosen, it.file.size);
           if (!chosen) report("unsupported_file", undefined, { tool: "convert", format: det.format ?? "unknown" });
           update(it.id, {
+            memoryHint: chosen && !big ? (memoryWarning(chosen, it.file.size) ?? undefined) : undefined,
             format: det.format,
             mismatch: det.mismatch,
             previewUrl,
@@ -1074,6 +1076,7 @@ export function Workspace({ tool }: { tool?: Tool }) {
                       settings: initialSettings(t),
                       status: big ? "unsupported" : "ready",
                       tooLarge: !!big,
+                      memoryHint: big ? undefined : (memoryWarning(t, cur.file.size) ?? undefined),
                       results: [],
                       note: undefined,
                       error: big ?? undefined,
@@ -1593,6 +1596,13 @@ function FileRow({
             <div className="h-full w-1/3 animate-[indeterminate_1.2s_ease-in-out_infinite] rounded-full bg-brand" />
           )}
         </div>
+      )}
+
+      {item.memoryHint && (item.status === "ready" || item.status === "queued" || item.status === "converting") && (
+        <p className="mt-2 flex items-start gap-2 text-meta text-warn sm:ml-14">
+          <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{item.memoryHint}</span>
+        </p>
       )}
 
       {(item.status === "failed" || item.status === "unsupported") &&

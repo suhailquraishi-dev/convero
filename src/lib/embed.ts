@@ -37,6 +37,8 @@ export function embedSrc(tool?: string) {
 /** Messages from the converter to the page. */
 export type FromEmbed =
   | { t: "ready" }
+  /** Answer to the page's "ping": the converter is alive. */
+  | { t: "pong" }
   | { t: "height"; h: number }
   | { t: "state"; active: boolean; busy: boolean; unsaved: boolean }
   /** guard: ask before leaving unfinished work (a link was clicked); files carried along skip it. */
@@ -52,7 +54,9 @@ export type ToEmbed =
   | { t: "init"; search: string }
   | { t: "viewport"; top: number; height: number; bottom: number }
   | { t: "switch-tool"; slug: string }
-  | { t: "dismiss" };
+  | { t: "dismiss" }
+  /** Sent every few seconds; an answer that stops coming means the converter crashed or froze. */
+  | { t: "ping" };
 
 /** Every message carries this marker so unrelated postMessage traffic is ignored. */
 export const MARK = "convero-embed-1";
